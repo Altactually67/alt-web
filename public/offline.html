@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#020617">
+	<title>Offline - Nexus Browser</title>
+	<script async src="https://cdn.tailwindcss.com"></script>
+	<style>
+		:root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+		* { box-sizing: border-box; }
+		body { min-height: 100vh; margin: 0; padding: 2.5rem 1.25rem; background: radial-gradient(ellipse at 50% 20%, rgba(30, 64, 175, .16), transparent 48%), #020617; color: #e2e8f0; }
+		button { font: inherit; }
+		body > main { display: flex; min-height: calc(100vh - 5rem); width: 100%; max-width: 42rem; margin: 0 auto; flex-direction: column; align-items: center; justify-content: center; }
+		main > section { width: 100%; border: 1px solid #1e293b; border-radius: 1.5rem; background: rgba(15, 23, 42, .8); box-shadow: 0 24px 60px rgba(0, 0, 0, .3); }
+		main > section:first-of-type { padding: 2.5rem; text-align: center; }
+		main > section:last-of-type { margin-top: 1.25rem; padding: 1.25rem; }
+		.signal { display: grid; width: 5rem; height: 5rem; margin: 0 auto 1.5rem; place-items: center; border: 1px solid rgba(94, 234, 212, .3); border-radius: 9999px; background: rgba(45, 212, 191, .06); color: #5eead4; }
+		h1 { margin: .5rem 0 0; color: #fff; font-size: 1.625rem; line-height: 2.1rem; }
+		.status-message { max-width: 32rem; margin: .75rem auto 0; color: #94a3b8; font-size: .875rem; line-height: 1.5rem; }
+		#retry { display: inline-flex; min-width: 8rem; margin-top: 1.5rem; align-items: center; justify-content: center; gap: .5rem; border: 0; border-radius: .75rem; background: #6366f1; padding: .75rem 1.25rem; color: white; font-weight: 600; cursor: pointer; }
+		#retry:hover { background: #818cf8; }
+		#retry:disabled { cursor: not-allowed; opacity: .5; }
+		.signal { box-shadow: 0 0 24px rgba(45, 212, 191, .24), inset 0 0 18px rgba(45, 212, 191, .08); }
+		#game { display: block; width: 100%; height: 150px; }
+		@media (max-width: 520px) { #game { height: 125px; } main > section:first-of-type { padding: 1.5rem; } }
+	</style>
+</head>
+<body class="min-h-screen px-5 py-10 text-slate-200">
+	<main class="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-2xl flex-col items-center justify-center">
+		<section class="w-full rounded-3xl border border-slate-800 bg-slate-900/80 p-6 text-center shadow-2xl shadow-black/40 backdrop-blur sm:p-10" aria-labelledby="status-title">
+			<div class="signal mx-auto mb-6 grid h-20 w-20 place-items-center rounded-full border border-teal-300/30 bg-teal-400/[.06] text-teal-300">
+				<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+					<path d="M3 9a14 14 0 0 1 17.2-2.1M6.5 12.5a9 9 0 0 1 8.3-1.8M10 16a4 4 0 0 1 2.8-.6M3 3l18 18" stroke-linecap="round"/>
+					<circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/>
+				</svg>
+			</div>
+			<p class="mb-2 text-[11px] font-semibold uppercase tracking-[.24em] text-teal-300">Nexus Browser · Connection interrupted</p>
+			<h1 id="status-title" class="text-2xl font-semibold tracking-tight text-white sm:text-3xl">No Internet Connection — Unable to reach the proxy or target site</h1>
+			<p class="status-message mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-400">Check your connection, then try again.</p>
+			<button id="retry" type="button" class="mt-6 inline-flex min-w-32 items-center justify-center gap-2 rounded-xl bg-indigo-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:cursor-not-allowed disabled:opacity-50">
+				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 7v5h-5M4.7 9A7 7 0 0 1 17 6l3 6M4 17v-5h5m10.3 3A7 7 0 0 1 7 18l-3-6"/></svg>
+				Retry
+			</button>
+		</section>
+
+		<section class="mt-5 w-full overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/70 p-4 shadow-xl shadow-black/20 sm:p-5" aria-labelledby="game-title">
+			<div class="mb-3 flex items-center justify-between gap-3">
+				<div>
+					<h2 id="game-title" class="text-sm font-semibold text-slate-100">Signal Runner</h2>
+					<p class="mt-1 text-xs text-slate-500">Jump the gaps while your connection comes back.</p>
+				</div>
+				<p class="shrink-0 rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-1.5 text-xs text-slate-400" aria-live="polite">Score <span id="score" class="ml-1 font-mono text-teal-300">0</span></p>
+			</div>
+			<canvas id="game" class="rounded-xl border border-slate-800 bg-slate-950/80" tabindex="0" aria-label="Signal Runner game. Press Space or Up Arrow to jump."></canvas>
+			<p class="mt-3 text-center text-[11px] text-slate-500">Press <kbd class="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-slate-300">Space</kbd> or <kbd class="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-slate-300">↑</kbd> to jump · Tap the game on touch screens</p>
+		</section>
+		<p class="mt-6 text-[10px] tracking-[.18em] text-slate-600">NEXUS BROWSER&nbsp; · &nbsp;STILL HERE, EVEN OFFLINE</p>
+	</main>
+	<script>
+		(() => {
+			'use strict';
+			const retryButton = document.getElementById('retry');
+			const query = new URLSearchParams(window.location.search);
+			const retry = query.get('retry') || (window.location.pathname === '/proxy/index.html' ? query.get('url') : null);
+			let target = null;
+			try {
+				const parsed = new URL(retry);
+				if (parsed.protocol === 'http:' || parsed.protocol === 'https:') target = parsed.href;
+			} catch { /* No valid target was provided. */ }
+			retryButton.disabled = !target;
+			retryButton.addEventListener('click', () => {
+				if (target) window.parent.postMessage({ type: 'alt-web-retry', target }, window.location.origin);
+			});
+
+			const canvas = document.getElementById('game');
+			const ctx = canvas.getContext('2d');
+			const scoreLabel = document.getElementById('score');
+			if (!ctx) return;
+			let width = 0, height = 0, lastTime = 0, elapsed = 0, score = 0, speed = 220;
+			let playerY = 0, velocityY = 0, obstacles = [], gameOver = false;
+			const ground = () => height - 23;
+			const playerSize = 18;
+
+			function resize() {
+				const rect = canvas.getBoundingClientRect();
+				const ratio = Math.min(window.devicePixelRatio || 1, 2);
+				width = rect.width;
+				height = rect.height;
+				canvas.width = Math.round(width * ratio);
+				canvas.height = Math.round(height * ratio);
+				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+				if (playerY === 0) playerY = ground() - playerSize;
+			}
+			function jump() {
+				if (gameOver) {
+					gameOver = false;
+					score = 0;
+					speed = 220;
+					obstacles = [];
+					scoreLabel.textContent = '0';
+					playerY = ground() - playerSize;
+				}
+				if (playerY >= ground() - playerSize - 1) velocityY = -390;
+			}
+			function draw(time) {
+				const delta = Math.min((time - (lastTime || time)) / 1000, .04);
+				lastTime = time;
+				ctx.clearRect(0, 0, width, height);
+				ctx.fillStyle = '#0f172a';
+				ctx.fillRect(0, 0, width, height);
+				const floor = ground();
+				ctx.strokeStyle = '#1e293b';
+				ctx.lineWidth = 1;
+				ctx.beginPath(); ctx.moveTo(0, floor + .5); ctx.lineTo(width, floor + .5); ctx.stroke();
+				ctx.fillStyle = '#2dd4bf';
+				ctx.shadowColor = '#2dd4bf';
+				ctx.shadowBlur = 14;
+				ctx.fillRect(30, playerY, playerSize, playerSize);
+				ctx.shadowBlur = 0;
+
+				if (!gameOver) {
+					elapsed += delta;
+					speed = Math.min(390, 220 + score * 2);
+					playerY += velocityY * delta;
+					velocityY += 1050 * delta;
+					if (playerY > floor - playerSize) { playerY = floor - playerSize; velocityY = 0; }
+					if (elapsed > .95 + Math.random() * .55) {
+						obstacles.push({ x: width + 10, h: 17 + Math.random() * 18, w: 12 + Math.random() * 7 });
+						elapsed = 0;
+					}
+					obstacles.forEach(obstacle => { obstacle.x -= speed * delta; });
+					obstacles = obstacles.filter(obstacle => obstacle.x + obstacle.w > 0);
+					for (const obstacle of obstacles) {
+						ctx.fillStyle = '#818cf8';
+						ctx.shadowColor = '#818cf8';
+						ctx.shadowBlur = 12;
+						ctx.fillRect(obstacle.x, floor - obstacle.h, obstacle.w, obstacle.h);
+						if (obstacle.x < 30 + playerSize && obstacle.x + obstacle.w > 30 && playerY + playerSize > floor - obstacle.h) gameOver = true;
+					}
+					ctx.shadowBlur = 0;
+					score += delta * 10;
+					scoreLabel.textContent = Math.floor(score).toString();
+				} else {
+					ctx.fillStyle = '#cbd5e1';
+					ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
+					ctx.textAlign = 'center';
+					ctx.fillText('Signal lost — press Space to restart', width / 2, 25);
+				}
+				requestAnimationFrame(draw);
+			}
+			window.addEventListener('resize', resize);
+			window.addEventListener('keydown', event => {
+				if (event.code === 'Space' || event.code === 'ArrowUp') {
+					if (event.target.closest?.('button, input, textarea, select, a')) return;
+					event.preventDefault();
+					jump();
+				}
+			});
+			canvas.addEventListener('pointerdown', () => { canvas.focus(); jump(); });
+			resize();
+			requestAnimationFrame(draw);
+		})();
+	</script>
+</body>
+</html>

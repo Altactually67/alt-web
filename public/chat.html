@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#080d12">
+	<title>Chat · Alt-Web</title>
+	<style>
+		:root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --accent: #5eead4; }
+		* { box-sizing: border-box; }
+		html, body { height: 100%; }
+		body { margin: 0; overflow: hidden; color: #e5e7eb; background: radial-gradient(800px circle at 90% 0%, rgba(94,234,212,.09), transparent 62%), #080d12; }
+		button, input { font: inherit; }
+		button, a { -webkit-tap-highlight-color: transparent; }
+		.shell { height: 100%; display: grid; grid-template-columns: 230px minmax(0, 1fr); }
+		.sidebar { display: flex; flex-direction: column; border-right: 1px solid rgba(255,255,255,.07); padding: 18px 14px; background: rgba(11,17,23,.72); }
+		.brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 14px; font-size: 13px; font-weight: 700; letter-spacing: .12em; }
+		.brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px rgba(94,234,212,.8); }
+		.sidebar-nav { min-height: 0; flex: 1; display: flex; flex-direction: column; }
+		.chat-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding-bottom: 12px; }
+		.chat-tab { height: 34px; border: 1px solid transparent; border-radius: 9px; color: #829096; background: transparent; font-size: 10px; font-weight: 700; cursor: pointer; }
+		.chat-tab:hover { color: #dffcf7; background: rgba(255,255,255,.04); }
+		.chat-tab[aria-selected="true"] { border-color: rgba(94,234,212,.16); color: #99f6e4; background: rgba(94,234,212,.08); }
+		.sidebar-view { min-height: 0; flex: 1; overflow-y: auto; }
+		.sidebar-view[hidden], .chat-view[hidden] { display: none; }
+		.room { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; border: 1px solid rgba(94,234,212,.12); border-radius: 12px; padding: 0 12px; color: inherit; background: rgba(94,234,212,.07); text-align: left; cursor: pointer; }
+		.room-icon { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; color: #99f6e4; background: rgba(94,234,212,.1); font-size: 15px; }
+		.room-name { display: block; font-size: 12px; font-weight: 700; }
+		.room-meta { display: block; margin-top: 2px; color: #73858a; font-size: 9px; }
+		.channel-category { margin: 16px 5px 6px; color: #71817f; font-size: 9px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+		.channel-category:first-child { margin-top: 2px; }
+		.room[aria-current="true"] { border-color: rgba(94,234,212,.2); background: rgba(94,234,212,.07); }
+		.room[aria-current="false"] { border-color: transparent; background: transparent; }
+		.room[aria-current="false"]:hover { border-color: rgba(255,255,255,.07); background: rgba(255,255,255,.035); }
+		.room[aria-current="false"] .room-icon { color: #829096; background: rgba(255,255,255,.045); }
+		.dm-inbox-title { margin: 3px 4px 10px; color: #829096; font-size: 9px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+		.dm-conversation { display: block; width: 100%; margin-top: 5px; border: 1px solid transparent; border-radius: 9px; padding: 9px; color: #cad3d3; background: transparent; text-align: left; cursor: pointer; }
+		.dm-conversation:hover, .dm-conversation[aria-current="true"] { border-color: rgba(94,234,212,.18); background: rgba(94,234,212,.07); }
+		.dm-conversation-name { display: block; overflow: hidden; color: #e5e7eb; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+		.dm-conversation-preview { display: block; overflow: hidden; margin-top: 4px; color: #829096; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+		.sidebar-empty { margin: 8px 4px; color: #829096; font-size: 10px; line-height: 1.5; }
+		.sidebar-footer { margin-top: auto; border-top: 1px solid rgba(255,255,255,.07); padding: 14px 8px 2px; }
+		.account { min-width: 0; }
+		.account-name { overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 700; white-space: nowrap; }
+		.account-role { margin-top: 3px; color: #71817f; font-size: 9px; text-transform: uppercase; letter-spacing: .12em; }
+		.nav-actions { display: flex; gap: 7px; margin-top: 12px; }
+		.action { height: 34px; border: 1px solid rgba(255,255,255,.09); border-radius: 9px; padding: 0 10px; color: #abb7b6; background: rgba(255,255,255,.035); text-decoration: none; font-size: 10px; line-height: 32px; cursor: pointer; }
+		.action:hover { border-color: rgba(94,234,212,.28); color: #dffcf7; }
+		.chat { min-width: 0; min-height: 0; display: grid; grid-template-rows: 68px minmax(0,1fr); }
+		.chat-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.07); padding: 0 26px; }
+		.chat-header h1 { margin: 0; font-size: 16px; }
+		.chat-header p { margin: 5px 0 0; color: #72818a; font-size: 10px; }
+		.header-actions { display: flex; align-items: center; gap: 12px; }
+		.status { color: #78918d; font-size: 10px; }
+		.status.error { color: #fda4af; }
+		.chat-view { min-height: 0; display: grid; }
+		.public-view { grid-template-rows: minmax(0,1fr) auto; }
+		.dm-view { grid-template-rows: auto minmax(0,1fr) auto auto; }
+		.messages { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 24px 26px 18px; scroll-behavior: smooth; }
+		.empty { margin: auto; max-width: 320px; text-align: center; color: #6f7d82; font-size: 12px; line-height: 1.7; }
+		.message { display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 10px; max-width: 820px; padding: 7px 8px; border-radius: 12px; }
+		.message:hover { background: rgba(255,255,255,.025); }
+		.avatar { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid rgba(94,234,212,.16); border-radius: 10px; color: #99f6e4; background: rgba(94,234,212,.08); font-size: 11px; font-weight: 800; }
+		.avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+		.message.mine .avatar { border-color: rgba(190,242,100,.18); color: #d9f99d; background: rgba(190,242,100,.07); }
+		.message-meta { display: flex; align-items: baseline; gap: 7px; }
+		.username { border: 1px solid color-mix(in srgb, var(--profile-accent) 30%, transparent); border-radius: 999px; padding: 2px 8px; color: var(--profile-accent); background: color-mix(in srgb, var(--profile-accent) 10%, transparent); font-family: var(--profile-font); font-size: 12px; font-weight: 750; line-height: normal; text-align: left; cursor: pointer; }
+		.message[data-name-card="neon"] .username { text-shadow: 0 0 10px color-mix(in srgb, var(--profile-accent) 65%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--profile-accent) 18%, transparent); }
+		.message[data-name-card="aurora"] .username, .profile-preview[data-name-card="aurora"] .profile-preview-name { border-color: transparent; color: #071411; background: linear-gradient(110deg, var(--profile-accent), var(--profile-secondary)); }
+		.message[data-name-card="minimal"] .username { border-color: transparent; padding-left: 0; background: none; }
+		.role { color: #667975; font-size: 8px; text-transform: uppercase; letter-spacing: .09em; }
+		.time { color: #59686c; font-size: 9px; }
+		.message-text { margin-top: 3px; color: #bcc7c5; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+		.composer { border-top: 1px solid rgba(255,255,255,.07); padding: 14px 26px 20px; }
+		.composer-form { display: flex; gap: 8px; }
+		.composer input { min-width: 0; height: 44px; flex: 1; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; padding: 0 14px; outline: 0; color: #edf3f2; background: rgba(255,255,255,.045); font-size: 13px; }
+		.composer input:focus { border-color: rgba(94,234,212,.38); box-shadow: 0 0 0 3px rgba(94,234,212,.055); }
+		.composer input::placeholder { color: #657176; }
+		.read-only-note { margin: 0; color: #829096; font-size: 11px; line-height: 1.5; }
+		.send { min-width: 82px; height: 44px; border: 0; border-radius: 12px; color: #071411; background: var(--accent); font-size: 11px; font-weight: 800; cursor: pointer; }
+		.send:hover { background: #99f6e4; }
+		.send:disabled { opacity: .55; cursor: wait; }
+		.profile-dialog { width: min(760px, calc(100% - 24px)); max-height: min(90vh, 860px); overflow: auto; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; padding: 0; color: #e5e7eb; background: #10171e; box-shadow: 0 24px 90px #000b; }
+		.profile-dialog::backdrop { background: rgba(2,6,10,.78); backdrop-filter: blur(7px); }
+		.profile-form { padding: 24px; }
+		.profile-form-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+		.profile-form h2 { margin: 0; font-size: 20px; }
+		.profile-form-head p, .profile-hint { margin: 6px 0 0; color: #829096; font-size: 11px; line-height: 1.5; }
+		.profile-layout { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(230px,.85fr); gap: 22px; }
+		.profile-fields { display: grid; gap: 13px; align-content: start; }
+		.profile-fields label { display: grid; gap: 6px; color: #abb7b6; font-size: 10px; font-weight: 650; }
+		.profile-fields input:not([type="color"]), .profile-fields select, .profile-fields textarea { width: 100%; min-width: 0; border: 1px solid rgba(255,255,255,.1); border-radius: 9px; padding: 10px 11px; outline: 0; color: #edf3f2; background: #0b1117; font-size: 12px; }
+		.profile-fields textarea { min-height: 70px; resize: vertical; }
+		.profile-fields input:focus, .profile-fields select:focus, .profile-fields textarea:focus { border-color: rgba(94,234,212,.45); }
+		.profile-fields input[type="color"] { width: 100%; height: 38px; border: 1px solid rgba(255,255,255,.1); border-radius: 9px; padding: 4px; background: #0b1117; cursor: pointer; }
+		.profile-color-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+		.profile-preview { align-self: start; overflow: hidden; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; background: #0b1117; }
+		.profile-preview-banner { height: 112px; overflow: hidden; background: radial-gradient(circle at 75% 30%, var(--profile-secondary), transparent 55%), linear-gradient(110deg, var(--profile-accent), #10171e 70%); }
+		.profile-preview-banner img { width: 100%; height: 100%; object-fit: cover; }
+		.profile-preview-content { padding: 0 16px 16px; }
+		.profile-preview-avatar { display: grid; width: 58px; height: 58px; place-items: center; overflow: hidden; margin-top: -28px; border: 3px solid #0b1117; border-radius: 18px; color: #071411; background: var(--profile-accent); font-weight: 800; }
+		.profile-preview-avatar img { width: 100%; height: 100%; object-fit: cover; }
+		.profile-preview-name { display: inline-block; margin-top: 12px; border: 1px solid color-mix(in srgb, var(--profile-accent) 30%, transparent); border-radius: 999px; padding: 4px 10px; color: var(--profile-accent); background: color-mix(in srgb, var(--profile-accent) 10%, transparent); font-size: 13px; font-weight: 750; }
+		.profile-preview[data-name-card="neon"] .profile-preview-name { text-shadow: 0 0 10px color-mix(in srgb, var(--profile-accent) 65%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--profile-accent) 18%, transparent); }
+		.profile-preview[data-name-card="minimal"] .profile-preview-name { border-color: transparent; padding-left: 0; background: none; }
+		.profile-preview-bio { min-height: 32px; margin-top: 9px; color: #9aa8aa; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+		.profile-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+		.profile-form-actions .action { min-width: 82px; }
+		.profile-save { border-color: transparent; color: #071411; background: var(--accent); font-weight: 800; }
+		.profile-save:hover { color: #071411; background: #99f6e4; }
+		.user-card-dialog { width: min(390px, calc(100% - 24px)); overflow: hidden; border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 0; color: #e5e7eb; background: #10171e; box-shadow: 0 24px 90px #000b; }
+		.user-card-dialog::backdrop { background: rgba(2,6,10,.72); backdrop-filter: blur(5px); }
+		.user-card-banner { height: 126px; overflow: hidden; background: radial-gradient(circle at 75% 30%, var(--profile-secondary), transparent 55%), linear-gradient(110deg, var(--profile-accent), #10171e 70%); }
+		.user-card-banner img { width: 100%; height: 100%; object-fit: cover; }
+		.user-card-content { padding: 0 20px 20px; }
+		.user-card-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+		.user-card-avatar { display: grid; width: 64px; height: 64px; place-items: center; overflow: hidden; margin-top: -30px; border: 4px solid #10171e; border-radius: 19px; color: #071411; background: var(--profile-accent); font-weight: 800; }
+		.user-card-avatar img { width: 100%; height: 100%; object-fit: cover; }
+		.user-card-close { flex: 0 0 auto; margin-bottom: 5px; }
+		.user-card-name { display: inline-block; margin-top: 12px; border: 1px solid color-mix(in srgb, var(--profile-accent) 30%, transparent); border-radius: 999px; padding: 4px 10px; color: var(--profile-accent); background: color-mix(in srgb, var(--profile-accent) 10%, transparent); font-weight: 750; }
+		.user-card-dialog[data-name-card="neon"] .user-card-name { text-shadow: 0 0 10px color-mix(in srgb, var(--profile-accent) 65%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--profile-accent) 18%, transparent); }
+		.user-card-dialog[data-name-card="aurora"] .user-card-name { border-color: transparent; color: #071411; background: linear-gradient(110deg, var(--profile-accent), var(--profile-secondary)); }
+		.user-card-dialog[data-name-card="minimal"] .user-card-name { border-color: transparent; padding-left: 0; background: none; }
+		.user-card-username { margin-left: 7px; color: #7e8d92; font-size: 10px; }
+		.user-card-role { color: #71817f; font-size: 9px; text-transform: uppercase; letter-spacing: .12em; }
+		.user-card-bio { margin-top: 12px; color: #b7c2c2; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+		.dm-button { width: 100%; min-height: 40px; margin-top: 16px; border: 1px solid color-mix(in srgb, var(--profile-accent) 35%, transparent); border-radius: 11px; padding: 0 14px; color: var(--profile-accent); background: color-mix(in srgb, var(--profile-accent) 12%, #10171e); font-family: var(--profile-font); font-size: 12px; font-weight: 750; cursor: pointer; }
+		.user-card-dialog[data-name-card="neon"] .dm-button { box-shadow: 0 0 14px color-mix(in srgb, var(--profile-accent) 20%, transparent); }
+		.user-card-dialog[data-name-card="aurora"] .dm-button { border-color: transparent; color: #071411; background: linear-gradient(110deg, var(--profile-accent), var(--profile-secondary)); }
+		.user-card-dialog[data-name-card="minimal"] .dm-button { border-color: transparent; background: color-mix(in srgb, var(--profile-accent) 8%, #10171e); }
+		.dm-button:hover { filter: brightness(1.15); }
+		.dm-thread-head { border-bottom: 1px solid rgba(255,255,255,.07); padding: 16px 26px 12px; }
+		.dm-thread-head h2 { margin: 0; font-size: 13px; }
+		.dm-thread-head p { margin: 4px 0 0; color: #829096; font-size: 9px; }
+		.dm-messages { display: flex; min-height: 0; flex-direction: column; gap: 8px; overflow-y: auto; padding: 18px 26px; }
+		.dm-message { max-width: 82%; align-self: flex-start; border: 1px solid rgba(255,255,255,.07); border-radius: 12px 12px 12px 3px; padding: 8px 10px; color: #cad3d3; background: rgba(255,255,255,.035); overflow-wrap: anywhere; white-space: pre-wrap; }
+		.dm-message.mine { align-self: flex-end; border-color: rgba(94,234,212,.16); border-radius: 12px 12px 3px 12px; background: rgba(94,234,212,.07); }
+		.dm-message-author { display: block; margin-bottom: 4px; color: #829096; font-size: 9px; }
+		.dm-message-text { font-size: 11px; line-height: 1.5; }
+		.dm-form { display: flex; gap: 8px; border-top: 1px solid rgba(255,255,255,.07); padding: 14px 26px 10px; }
+		.dm-form input { min-width: 0; height: 44px; flex: 1; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; padding: 0 14px; outline: 0; color: #edf3f2; background: rgba(255,255,255,.045); font-size: 12px; }
+		.dm-form input:focus { border-color: rgba(94,234,212,.38); }
+		.dm-form button { min-width: 82px; border: 0; border-radius: 12px; color: #071411; background: var(--accent); font-size: 11px; font-weight: 800; cursor: pointer; }
+		.dm-form button:disabled { opacity: .5; cursor: wait; }
+		.dm-status { min-height: 24px; margin: 0; padding: 0 26px 8px; color: #fda4af; font-size: 9px; }
+		.dm-empty { margin: auto; color: #829096; font-size: 11px; text-align: center; }
+		@media (max-width: 700px) {
+			.shell { grid-template-columns: 1fr; grid-template-rows: 124px minmax(0,1fr); }
+			.sidebar { min-height: 0; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.07); padding: 8px 12px; }
+			.brand { padding: 0 5px 8px; }
+			.chat-tabs { display: flex; gap: 5px; padding-bottom: 7px; }
+			.chat-tab { min-width: 110px; }
+			.sidebar-view { overflow-x: auto; overflow-y: hidden; }
+			.room { width: max-content; min-height: 36px; }
+			.sidebar-footer { display: none; }
+			.dm-inbox-title { display: none; }
+			#dm-list { display: flex; width: max-content; gap: 5px; }
+			.dm-conversation { width: 170px; margin-top: 0; }
+			.sidebar-empty { max-width: 300px; margin: 3px 4px; }
+			.chat { grid-template-rows: 62px minmax(0,1fr); }
+			.chat-header { padding: 0 16px; }
+			.chat-header p { max-width: 190px; }
+			.header-actions { gap: 7px; }
+			.header-actions .action { padding: 0 8px; font-size: 9px; }
+			.messages { padding: 16px 12px 12px; }
+			.composer { padding: 10px 12px 12px; }
+			.dm-thread-head { padding: 12px 14px 10px; }
+			.dm-messages { padding: 14px; }
+			.dm-form { padding: 10px 12px 6px; }
+			.dm-status { padding: 0 12px 6px; }
+			.profile-layout { grid-template-columns: 1fr; }
+			.profile-preview { grid-row: 1; }
+			.profile-form { padding: 18px; }
+		}
+		@media (max-width: 560px) {
+			.shell { grid-template-rows: 116px minmax(0,1fr); }
+			.chat-header h1 { font-size: 14px; }
+			.chat-header p { max-width: 150px; }
+			.header-actions { gap: 5px; }
+			.header-actions .action { padding: 0 6px; font-size: 8px; }
+			.header-actions .status { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.dm-form button { min-width: 66px; }
+		}
+	</style>
+</head>
+<body>
+	<main class="shell">
+		<aside class="sidebar">
+			<div class="brand"><span class="brand-dot"></span>ALT-WEB</div>
+			<nav class="sidebar-nav" aria-label="Chat sections">
+				<div class="chat-tabs" role="tablist" aria-label="Chat sections">
+					<button class="chat-tab" type="button" role="tab" id="public-tab" aria-controls="public-sidebar" aria-selected="true" data-chat-tab="public">Public chat</button>
+					<button class="chat-tab" type="button" role="tab" id="dm-tab" aria-controls="dm-sidebar" aria-selected="false" data-chat-tab="dm">Direct messages</button>
+				</div>
+				<div class="sidebar-view" id="public-sidebar" role="tabpanel" aria-labelledby="public-tab" data-sidebar-view="public" data-channel-list></div>
+				<div class="sidebar-view" id="dm-sidebar" role="tabpanel" aria-labelledby="dm-tab" data-sidebar-view="dm" hidden>
+					<div class="dm-inbox-title">Conversations</div>
+					<div id="dm-list" data-dm-list></div>
+				</div>
+			</nav>
+			<div class="sidebar-footer">
+				<div class="account"><div class="account-name" data-account-name>Loading…</div><div class="account-role" data-account-role></div></div>
+			</div>
+		</aside>
+		<section class="chat" aria-label="Community chat">
+			<header class="chat-header">
+				<div><h1># community</h1><p>Messages shared with everyone signed in</p></div>
+				<div class="header-actions">
+					<button class="action" type="button" data-edit-profile>Edit profile</button>
+					<button class="action" type="button" data-logout>Sign out</button>
+					<div class="status" data-status role="status" aria-live="polite">Connecting…</div>
+				</div>
+			</header>
+			<section class="chat-view public-view" data-chat-view="public" aria-label="Public chat">
+				<div class="messages" data-messages aria-live="polite"></div>
+				<footer class="composer">
+					<p class="read-only-note" data-read-only-note hidden>This channel is read-only.</p>
+					<form class="composer-form" data-form>
+						<label for="message" hidden>Message</label>
+						<input id="message" name="message" maxlength="2000" autocomplete="off" placeholder="Write a message…" required>
+						<button class="send" type="submit">Send</button>
+					</form>
+				</footer>
+			</section>
+			<section class="chat-view dm-view" data-chat-view="dm" aria-label="Direct message thread" hidden>
+				<header class="dm-thread-head"><h2 data-dm-name>Select a conversation</h2><p data-dm-handle>Private conversation</p></header>
+				<div class="dm-messages" data-dm-messages aria-live="polite"><div class="dm-empty">Choose a conversation or open a member profile to start one.</div></div>
+				<form class="dm-form" data-dm-form>
+					<label for="dm-message" hidden>Direct message</label>
+					<input id="dm-message" name="message" maxlength="2000" autocomplete="off" placeholder="Write a private message…" required disabled>
+					<button type="submit" disabled>Send</button>
+				</form>
+				<p class="dm-status" data-dm-status role="status" aria-live="polite"></p>
+			</section>
+		</section>
+	</main>
+	<dialog class="profile-dialog" data-profile-dialog aria-labelledby="profile-title">
+		<form class="profile-form" data-profile-form>
+			<div class="profile-form-head">
+				<div><h2 id="profile-title">Customize your profile</h2><p>Make your look yours. GIF and animated WebP image links keep their animation.</p></div>
+				<button class="action" type="button" data-close-profile aria-label="Close profile editor">Close</button>
+			</div>
+			<div class="profile-layout">
+				<div class="profile-fields">
+					<label>Display name<input name="displayName" maxlength="32" autocomplete="nickname" placeholder="Use your username"></label>
+					<label>About you<textarea name="bio" maxlength="160" placeholder="A short profile bio"></textarea></label>
+					<label>Profile picture URL<input name="avatarUrl" type="url" maxlength="2048" placeholder="https://example.com/avatar.gif"><span class="profile-hint">Use a direct HTTPS image link; animated GIF and WebP are supported.</span></label>
+					<label>Banner URL<input name="bannerUrl" type="url" maxlength="2048" placeholder="https://example.com/banner.gif"><span class="profile-hint">Animated images play in your profile preview and name card.</span></label>
+					<label>Profile font<select name="font"><option value="system">System</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="rounded">Rounded</option></select></label>
+					<label>Name card style<select name="nameCard"><option value="glass">Glass</option><option value="neon">Neon</option><option value="aurora">Aurora</option><option value="minimal">Minimal</option></select></label>
+					<div class="profile-color-row">
+						<label>Primary color<input name="accentColor" type="color"></label>
+						<label>Secondary color<input name="secondaryColor" type="color"></label>
+					</div>
+				</div>
+				<div class="profile-preview" data-profile-preview data-name-card="glass">
+					<div class="profile-preview-banner"><img data-preview-banner alt="" hidden></div>
+					<div class="profile-preview-content">
+						<div class="profile-preview-avatar"><span data-preview-initials></span><img data-preview-avatar alt="" hidden></div>
+						<div><span class="profile-preview-name" data-preview-name></span></div>
+						<div class="profile-preview-bio" data-preview-bio></div>
+					</div>
+				</div>
+			</div>
+			<div class="profile-form-actions">
+				<button class="action" type="button" data-cancel-profile>Cancel</button>
+				<button class="action profile-save" type="submit" data-save-profile>Save profile</button>
+			</div>
+		</form>
+	</dialog>
+	<dialog class="user-card-dialog" data-user-card aria-label="Member profile card">
+		<div class="user-card-banner"><img data-card-banner alt="" hidden></div>
+		<div class="user-card-content">
+			<div class="user-card-top">
+				<div class="user-card-avatar"><span data-card-initials></span><img data-card-avatar alt="" hidden></div>
+				<button class="action user-card-close" type="button" data-close-user-card>Close</button>
+			</div>
+			<div><span class="user-card-name" data-card-name></span><span class="user-card-username" data-card-username></span></div>
+			<div class="user-card-role" data-card-role></div>
+			<div class="user-card-bio" data-card-bio></div>
+			<button class="dm-button" type="button" data-start-dm>Message</button>
+		</div>
+	</dialog>
+	<script>
+		const messagesElement = document.querySelector('[data-messages]');
+		const form = document.querySelector('[data-form]');
+		const input = document.querySelector('#message');
+		const sendButton = document.querySelector('.send');
+		const statusElement = document.querySelector('[data-status]');
+		const profileDialog = document.querySelector('[data-profile-dialog]');
+		const profileForm = document.querySelector('[data-profile-form]');
+		const profilePreview = document.querySelector('[data-profile-preview]');
+		const userCardDialog = document.querySelector('[data-user-card]');
+		const dmList = document.querySelector('[data-dm-list]');
+		const dmMessages = document.querySelector('[data-dm-messages]');
+		const dmForm = document.querySelector('[data-dm-form]');
+		const dmInput = dmForm.elements.namedItem('message');
+		const dmSendButton = dmForm.querySelector('button');
+		let currentUser = null;
+		let currentMessages = [];
+		let availableChannels = [];
+		let activeChannelId = 'community';
+		let lastRenderedMessages = '';
+		let pollTimer = null;
+		let selectedDmUserId = null;
+		let profileCardUserId = null;
+		let activeChatView = 'public';
+
+		function setStatus(message, error = false) {
+			statusElement.textContent = message;
+			statusElement.classList.toggle('error', error);
+		}
+		function setChatView(view) {
+			activeChatView = view;
+			for (const button of document.querySelectorAll('[data-chat-tab]')) {
+				button.setAttribute('aria-selected', String(button.dataset.chatTab === view));
+			}
+			for (const panel of document.querySelectorAll('[data-sidebar-view]')) {
+				panel.hidden = panel.dataset.sidebarView !== view;
+			}
+			for (const panel of document.querySelectorAll('[data-chat-view]')) {
+				panel.hidden = panel.dataset.chatView !== view;
+			}
+			if (view === 'public') {
+				const channel = availableChannels.find(item => item.id === activeChannelId);
+				document.querySelector('.chat-header h1').textContent = `# ${channel?.name || 'community'}`;
+				document.querySelector('.chat-header p').textContent = channel?.description || 'Messages shared with everyone signed in.';
+			} else {
+				document.querySelector('.chat-header h1').textContent = 'Direct messages';
+				document.querySelector('.chat-header p').textContent = 'Private conversations with other members';
+			}
+		}
+		const fontStacks = {
+			system: 'Inter, ui-sans-serif, system-ui, sans-serif',
+			serif: 'Georgia, "Times New Roman", serif',
+			mono: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+			rounded: '"Trebuchet MS", ui-sans-serif, sans-serif'
+		};
+		function setProfileStyle(element, profile) {
+			element.dataset.nameCard = profile.nameCard || 'glass';
+			element.style.setProperty('--profile-accent', profile.accentColor || '#5eead4');
+			element.style.setProperty('--profile-secondary', profile.secondaryColor || '#8b5cf6');
+			element.style.setProperty('--profile-font', fontStacks[profile.font] || fontStacks.system);
+		}
+		function profileInitials(name) {
+			return (name || currentUser?.username || '?').slice(0, 2).toUpperCase();
+		}
+		function updateAccount() {
+			document.querySelector('[data-account-name]').textContent = currentUser.profile?.displayName || currentUser.username;
+			document.querySelector('[data-account-role]').textContent = currentUser.role;
+		}
+		function updateProfilePreview() {
+			const profile = Object.fromEntries(new FormData(profileForm));
+			setProfileStyle(profilePreview, profile);
+			document.querySelector('[data-preview-name]').style.fontFamily = fontStacks[profile.font] || fontStacks.system;
+			const name = profile.displayName || currentUser.username;
+			document.querySelector('[data-preview-name]').textContent = name;
+			document.querySelector('[data-preview-bio]').textContent = profile.bio || 'Your bio appears here.';
+			const initials = document.querySelector('[data-preview-initials]');
+			initials.textContent = profileInitials(name);
+			const avatar = document.querySelector('[data-preview-avatar]');
+			avatar.hidden = !profile.avatarUrl;
+			initials.hidden = Boolean(profile.avatarUrl);
+			avatar.onerror = () => {
+				avatar.hidden = true;
+				initials.hidden = false;
+			};
+			if (profile.avatarUrl) avatar.src = profile.avatarUrl;
+			else avatar.removeAttribute('src');
+			const banner = document.querySelector('[data-preview-banner]');
+			banner.hidden = !profile.bannerUrl;
+			banner.onerror = () => { banner.hidden = true; };
+			if (profile.bannerUrl) banner.src = profile.bannerUrl;
+			else banner.removeAttribute('src');
+		}
+		function showUserCard(username, role, profile, userId) {
+			profileCardUserId = userId;
+			setProfileStyle(userCardDialog, profile);
+			const name = profile.displayName || username;
+			document.querySelector('[data-card-name]').textContent = name;
+			document.querySelector('[data-card-name]').style.fontFamily = fontStacks[profile.font] || fontStacks.system;
+			document.querySelector('[data-card-username]').textContent = `@${username}`;
+			document.querySelector('[data-card-role]').textContent = role || 'member';
+			document.querySelector('[data-card-bio]').textContent = profile.bio || 'No bio yet.';
+			const initials = document.querySelector('[data-card-initials]');
+			initials.textContent = profileInitials(name);
+			const avatar = document.querySelector('[data-card-avatar]');
+			avatar.hidden = !profile.avatarUrl;
+			initials.hidden = Boolean(profile.avatarUrl);
+			avatar.onerror = () => {
+				avatar.hidden = true;
+				initials.hidden = false;
+			};
+			if (profile.avatarUrl) avatar.src = profile.avatarUrl;
+			else avatar.removeAttribute('src');
+			const banner = document.querySelector('[data-card-banner]');
+			banner.hidden = !profile.bannerUrl;
+			banner.onerror = () => { banner.hidden = true; };
+			if (profile.bannerUrl) banner.src = profile.bannerUrl;
+			else banner.removeAttribute('src');
+			document.querySelector('[data-start-dm]').hidden = userId === currentUser.id;
+			userCardDialog.showModal();
+		}
+		function openProfileEditor() {
+			const profile = currentUser.profile || {};
+			for (const [name, fallback] of Object.entries({
+				displayName: '', bio: '', avatarUrl: '', bannerUrl: '',
+				font: 'system', nameCard: 'glass', accentColor: '#5eead4', secondaryColor: '#8b5cf6'
+			})) {
+				profileForm.elements.namedItem(name).value = profile[name] ?? fallback;
+			}
+			updateProfilePreview();
+			profileDialog.showModal();
+		}
+		async function request(url, options = {}) {
+			const response = await fetch(url, { cache: 'no-store', ...options });
+			if (!response.headers.get('content-type')?.includes('application/json')) {
+				throw new Error(`The chat API returned a non-JSON response (${response.status}). Restart the app server and try again.`);
+			}
+			const data = await response.json();
+			if (!response.ok) throw new Error(data.error || `Request failed (${response.status}).`);
+			return data;
+		}
+		function renderMessages(messages) {
+			const nearBottom = messagesElement.scrollHeight - messagesElement.scrollTop - messagesElement.clientHeight < 80;
+			messagesElement.replaceChildren();
+			if (!messages.length) {
+				const empty = document.createElement('div');
+				empty.className = 'empty';
+				empty.textContent = 'No messages yet. Start the conversation.';
+				messagesElement.appendChild(empty);
+				return;
+			}
+			for (const message of messages) {
+				if (message.system) {
+					const notice = document.createElement('div');
+					notice.className = 'empty';
+					notice.textContent = message.text;
+					messagesElement.appendChild(notice);
+					continue;
+				}
+				const article = document.createElement('article');
+				article.className = `message${message.userId === currentUser.id ? ' mine' : ''}`;
+				const profile = message.profile || {};
+				setProfileStyle(article, profile);
+				const avatar = document.createElement('div');
+				avatar.className = 'avatar';
+				avatar.setAttribute('aria-label', `${profile.displayName || message.username}'s profile picture`);
+				const initials = document.createElement('span');
+				initials.textContent = profileInitials(profile.displayName || message.username);
+				if (profile.avatarUrl) {
+					const image = document.createElement('img');
+					image.src = profile.avatarUrl;
+					image.alt = '';
+					image.addEventListener('error', () => image.replaceWith(initials), { once: true });
+					avatar.append(image);
+				} else {
+					avatar.append(initials);
+				}
+				const body = document.createElement('div');
+				const meta = document.createElement('div');
+				meta.className = 'message-meta';
+				const username = document.createElement('button');
+				username.className = 'username';
+				username.type = 'button';
+				username.textContent = profile.displayName || message.username;
+				username.title = username.textContent === message.username ? '' : `@${message.username}`;
+				username.addEventListener('click', () => showUserCard(message.username, message.role, profile, message.userId));
+				const role = document.createElement('span');
+				role.className = 'role';
+				role.textContent = message.role || 'member';
+				const time = document.createElement('time');
+				time.className = 'time';
+				time.dateTime = message.createdAt;
+				time.textContent = new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+				const text = document.createElement('div');
+				text.className = 'message-text';
+				text.textContent = message.text;
+				meta.append(username, role, time);
+				body.append(meta, text);
+				article.append(avatar, body);
+				messagesElement.appendChild(article);
+			}
+			if (nearBottom) messagesElement.scrollTop = messagesElement.scrollHeight;
+		}
+		async function loadMessages(initial = false) {
+			const requestedChannelId = activeChannelId;
+			try {
+				const data = await request(`/api/chat/messages?channel=${encodeURIComponent(requestedChannelId)}`);
+				if (requestedChannelId !== activeChannelId) return;
+				if (data.user) currentUser = data.user;
+				const messageState = JSON.stringify(data.messages);
+				currentMessages = data.messages;
+				if (messageState !== lastRenderedMessages) {
+					renderMessages(data.messages);
+					lastRenderedMessages = messageState;
+				}
+				setStatus('Live');
+				if (initial) {
+					messagesElement.scrollTop = messagesElement.scrollHeight;
+					input.focus();
+				}
+			} catch (error) {
+				setStatus(error.message, true);
+			}
+		}
+		function renderChannels(channels) {
+			const list = document.querySelector('[data-channel-list]');
+			list.replaceChildren();
+			let category = '';
+			for (const channel of channels) {
+				if (channel.category !== category) {
+					category = channel.category;
+					const heading = document.createElement('h2');
+					heading.className = 'channel-category';
+					heading.textContent = category;
+					list.append(heading);
+				}
+				const button = document.createElement('button');
+				button.className = 'room';
+				button.type = 'button';
+				button.dataset.channelId = channel.id;
+				button.setAttribute('aria-current', String(channel.id === activeChannelId));
+				const icon = document.createElement('span');
+				icon.className = 'room-icon';
+				icon.textContent = channel.id === 'welcome' ? '!' : channel.id === 'bot' ? '>' : '#';
+				const label = document.createElement('span');
+				const name = document.createElement('span');
+				name.className = 'room-name';
+				name.textContent = channel.name;
+				const description = document.createElement('span');
+				description.className = 'room-meta';
+				description.textContent = channel.readOnly ? 'Read-only' : channel.description;
+				label.append(name, description);
+				button.append(icon, label);
+				list.append(button);
+			}
+		}
+		async function selectChannel(channelId) {
+			const channel = availableChannels.find(item => item.id === channelId);
+			if (!channel) return;
+			if (activeChannelId !== channel.id) input.value = '';
+			activeChannelId = channel.id;
+			for (const button of document.querySelectorAll('[data-channel-id]')) {
+				button.setAttribute('aria-current', String(button.dataset.channelId === channel.id));
+			}
+			setChatView('public');
+			const isReadOnly = Boolean(channel.readOnly);
+			form.hidden = isReadOnly;
+			document.querySelector('[data-read-only-note]').hidden = !isReadOnly;
+			input.disabled = isReadOnly;
+			sendButton.disabled = isReadOnly;
+			currentMessages = [];
+			lastRenderedMessages = '';
+			await loadMessages(true);
+		}
+		function renderDmConversations(conversations) {
+			dmList.replaceChildren();
+			if (!conversations.length) {
+				const empty = document.createElement('p');
+				empty.className = 'sidebar-empty';
+				empty.textContent = 'No conversations yet. Open a member profile in public chat to start one.';
+				dmList.append(empty);
+			}
+			for (const conversation of conversations) {
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'dm-conversation';
+				button.setAttribute('aria-current', String(conversation.user.id === selectedDmUserId));
+				button.addEventListener('click', () => selectDirectUser(conversation.user.id));
+				const name = document.createElement('span');
+				name.className = 'dm-conversation-name';
+				name.textContent = conversation.user.profile.displayName || conversation.user.username;
+				const preview = document.createElement('span');
+				preview.className = 'dm-conversation-preview';
+				preview.textContent = `${conversation.unreadCount ? `${conversation.unreadCount} unread · ` : ''}${conversation.lastMessage.text}`;
+				button.append(name, preview);
+				dmList.append(button);
+			}
+		}
+		async function loadDmConversations() {
+			const data = await request('/api/dms');
+			if (!Array.isArray(data.conversations) || data.conversations.some(conversation =>
+				!conversation?.user?.id || typeof conversation.user.username !== 'string' ||
+				!conversation.user.profile || typeof conversation.user.profile.displayName !== 'string' ||
+				!conversation.lastMessage || typeof conversation.lastMessage.text !== 'string' ||
+				!Number.isInteger(conversation.unreadCount) || conversation.unreadCount < 0
+			)) {
+				throw new Error('The direct message API returned an unexpected response.');
+			}
+			const { conversations } = data;
+			renderDmConversations(conversations);
+			return conversations;
+		}
+		function renderDmMessages(messages) {
+			dmMessages.replaceChildren();
+			if (!messages.length) {
+				const empty = document.createElement('div');
+				empty.className = 'dm-empty';
+				empty.textContent = 'Start a private conversation.';
+				dmMessages.append(empty);
+			}
+			for (const message of messages) {
+				const bubble = document.createElement('article');
+				bubble.className = `dm-message${message.senderId === currentUser.id ? ' mine' : ''}`;
+				const author = document.createElement('span');
+				author.className = 'dm-message-author';
+				author.textContent = message.senderId === currentUser.id ? 'You' : message.profile.displayName || message.username;
+				const text = document.createElement('div');
+				text.className = 'dm-message-text';
+				text.textContent = message.text;
+				bubble.append(author, text);
+				dmMessages.append(bubble);
+			}
+			dmMessages.scrollTop = dmMessages.scrollHeight;
+		}
+		async function selectDirectUser(userId) {
+			setChatView('dm');
+			selectedDmUserId = userId;
+			dmInput.disabled = true;
+			dmSendButton.disabled = true;
+			const dmStatus = document.querySelector('[data-dm-status]');
+			dmStatus.textContent = '';
+			try {
+				const data = await request(`/api/dms/${encodeURIComponent(userId)}/messages`);
+				if (selectedDmUserId !== userId) return;
+				if (data.user?.id !== userId || typeof data.user.username !== 'string' ||
+					!data.user.profile || typeof data.user.profile.displayName !== 'string' ||
+					!Array.isArray(data.messages) || data.messages.some(message =>
+						typeof message?.text !== 'string' || typeof message.username !== 'string' || !message.profile
+					)) {
+					throw new Error('The direct message API returned an unexpected response.');
+				}
+				document.querySelector('[data-dm-name]').textContent = data.user.profile.displayName || data.user.username;
+				document.querySelector('[data-dm-handle]').textContent = `@${data.user.username}`;
+				renderDmMessages(data.messages);
+				dmInput.disabled = false;
+				dmSendButton.disabled = false;
+				await loadDmConversations();
+			} catch (error) {
+				if (selectedDmUserId !== userId) return;
+				dmStatus.textContent = error.message;
+				dmInput.disabled = true;
+				dmSendButton.disabled = true;
+			}
+		}
+		async function openDirectMessages(userId = null) {
+			setChatView('dm');
+			try {
+				const conversations = await loadDmConversations();
+				const targetUserId = userId || selectedDmUserId || conversations[0]?.user.id;
+				if (targetUserId) await selectDirectUser(targetUserId);
+				else {
+					selectedDmUserId = null;
+					document.querySelector('[data-dm-name]').textContent = 'No conversation selected';
+					document.querySelector('[data-dm-handle]').textContent = 'Select a member from public chat to start a conversation.';
+					dmMessages.replaceChildren();
+					const empty = document.createElement('div');
+					empty.className = 'dm-empty';
+					empty.textContent = 'Your private conversations will appear here.';
+					dmMessages.append(empty);
+					dmInput.disabled = true;
+					dmSendButton.disabled = true;
+				}
+			} catch (error) {
+				document.querySelector('[data-dm-status]').textContent = error.message;
+			}
+		}
+		dmForm.addEventListener('submit', async event => {
+			event.preventDefault();
+			const text = dmInput.value.trim();
+			const recipientId = selectedDmUserId;
+			if (!text || !recipientId) return;
+			dmSendButton.disabled = true;
+			document.querySelector('[data-dm-status]').textContent = '';
+			try {
+				const data = await request(`/api/dms/${encodeURIComponent(recipientId)}/messages`, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ text })
+				});
+				if (!data.message || data.message.recipientId !== recipientId) {
+					throw new Error('The direct message API returned an unexpected response.');
+				}
+				dmInput.value = '';
+				if (selectedDmUserId === recipientId) await selectDirectUser(recipientId);
+			} catch (error) {
+				document.querySelector('[data-dm-status]').textContent = error.message;
+			} finally {
+				dmSendButton.disabled = dmInput.disabled;
+			}
+		});
+		form.addEventListener('submit', async event => {
+			event.preventDefault();
+			const text = input.value.trim();
+			const channelId = activeChannelId;
+			if (!text || input.disabled) return;
+			sendButton.disabled = true;
+			setStatus('Sending…');
+			try {
+				const { message } = await request('/api/chat/messages', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ text, channelId })
+				});
+				if (channelId !== activeChannelId) return;
+				input.value = '';
+				currentMessages = [...currentMessages, message].slice(-100);
+				lastRenderedMessages = JSON.stringify(currentMessages);
+				renderMessages(currentMessages);
+				setStatus('Live');
+				input.focus();
+			} catch (error) {
+				setStatus(error.message, true);
+			} finally {
+				sendButton.disabled = input.disabled;
+			}
+		});
+		document.querySelector('[data-logout]').addEventListener('click', async () => {
+			try {
+				await request('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+				location.replace('/login.html');
+			} catch (error) {
+				setStatus(error.message, true);
+			}
+		});
+		async function start() {
+			try {
+				const { user } = await request('/api/auth/me');
+				if (!user) return location.replace('/login.html');
+				currentUser = user;
+				updateAccount();
+				const { channels } = await request('/api/chat/channels');
+				if (!Array.isArray(channels) || channels.some(channel => typeof channel?.id !== 'string')) {
+					throw new Error('The chat channels API returned an unexpected response.');
+				}
+				availableChannels = channels;
+				const requestedChannel = new URLSearchParams(location.search).get('channel');
+				activeChannelId = channels.some(channel => channel.id === requestedChannel) ? requestedChannel : 'community';
+				renderChannels(channels);
+				await selectChannel(activeChannelId);
+				const requestedDm = new URLSearchParams(location.search).get('dm');
+				if (requestedDm) await openDirectMessages(requestedDm);
+				pollTimer = window.setInterval(() => {
+					loadMessages();
+					if (activeChatView === 'dm') {
+						if (selectedDmUserId) selectDirectUser(selectedDmUserId);
+						else loadDmConversations().catch(error => {
+							document.querySelector('[data-dm-status]').textContent = error.message;
+						});
+					}
+				}, 3000);
+			} catch (error) {
+				setStatus(error.message, true);
+			}
+		}
+		for (const button of document.querySelectorAll('[data-edit-profile]')) {
+			button.addEventListener('click', openProfileEditor);
+		}
+		document.querySelector('[data-close-profile]').addEventListener('click', () => profileDialog.close());
+		document.querySelector('[data-cancel-profile]').addEventListener('click', () => profileDialog.close());
+		document.querySelector('[data-close-user-card]').addEventListener('click', () => userCardDialog.close());
+		document.querySelector('[data-start-dm]').addEventListener('click', () => {
+			userCardDialog.close();
+			openDirectMessages(profileCardUserId);
+		});
+		for (const button of document.querySelectorAll('[data-chat-tab]')) {
+			button.addEventListener('click', () => {
+				if (button.dataset.chatTab === 'dm') openDirectMessages();
+				else setChatView('public');
+			});
+		}
+		document.querySelector('[data-channel-list]').addEventListener('click', event => {
+			const button = event.target.closest('[data-channel-id]');
+			if (button) selectChannel(button.dataset.channelId);
+		});
+		profileForm.addEventListener('input', updateProfilePreview);
+		profileForm.addEventListener('submit', async event => {
+			event.preventDefault();
+			const saveButton = document.querySelector('[data-save-profile]');
+			saveButton.disabled = true;
+			try {
+				const profile = Object.fromEntries(new FormData(profileForm));
+				const data = await request('/api/profile', {
+					method: 'PATCH',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(profile)
+				});
+				currentUser = data.user;
+				updateAccount();
+				profileDialog.close();
+				await loadMessages();
+			} catch (error) {
+				setStatus(error.message, true);
+			} finally {
+				saveButton.disabled = false;
+			}
+		});
+		window.addEventListener('beforeunload', () => window.clearInterval(pollTimer));
+		start();
+	</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#090d12">
+	<title>Sign in · Alt-Web</title>
+	<style>
+		:root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; --accent:#5eead4; }
+		* { box-sizing:border-box; }
+		body { min-height:100vh; display:grid; place-items:center; margin:0; padding:24px; color:#f4f6f7; background:radial-gradient(700px circle at 80% 5%,rgba(94,234,212,.1),transparent 62%),#090d12; }
+		main { width:min(420px,100%); border:1px solid rgba(255,255,255,.1); border-radius:20px; padding:32px; background:#10171e; box-shadow:0 24px 80px #0007; }
+		.brand { color:var(--accent); font-size:11px; font-weight:750; letter-spacing:.2em; }
+		h1 { margin:22px 0 7px; font-size:27px; letter-spacing:-.04em; }
+		p { color:#91a0a9; font-size:13px; line-height:1.6; }
+		label { display:block; margin-top:19px; color:#c8d0d4; font-size:12px; }
+		input { width:100%; height:43px; margin-top:8px; border:1px solid #ffffff20; border-radius:10px; padding:0 12px; color:#f4f6f7; background:#080d12; font:inherit; }
+		input:focus { outline:2px solid #5eead455; border-color:var(--accent); }
+		button { width:100%; min-height:44px; margin-top:24px; border:0; border-radius:10px; color:#071411; background:var(--accent); font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+		button:disabled { opacity:.6; cursor:wait; }
+		.status { min-height:20px; margin-top:14px; color:#ff9daa; font-size:12px; }
+		.request { margin-top:22px; border-top:1px solid #ffffff12; padding-top:20px; }
+		.request h2 { margin:0; font-size:17px; }
+		.request textarea { width:100%; min-height:82px; margin-top:8px; border:1px solid #ffffff20; border-radius:10px; padding:10px 12px; color:#f4f6f7; background:#080d12; font:inherit; resize:vertical; }
+		.request button { margin-top:16px; color:#e7edef; background:#ffffff12; }
+		.sign-in { margin-top:25px; border-top:1px solid #ffffff12; padding-top:20px; }
+		.sign-in h2 { margin:0; font-size:17px; }
+	</style>
+</head>
+<body>
+	<main>
+		<div class="brand">ALT-WEB / ACCOUNT</div>
+		<h1>Get access to Alt-Web</h1>
+		<p>No account yet? Request one below without signing in. Already have an account? Use the sign-in form below.</p>
+		<section class="request" aria-labelledby="request-heading">
+			<h2 id="request-heading">Request an account — no sign-in required</h2>
+			<p>Suggest a username and optionally tell the admins what you need access for. They can review it in DEV.</p>
+			<form data-suggestion-form>
+				<label>Preferred username<input name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._-]{3,32}"></label>
+				<label>Note for the admins<textarea name="message" maxlength="500"></textarea></label>
+				<button type="submit">Send request</button>
+			</form>
+			<p class="status" data-suggestion-status role="status" aria-live="polite"></p>
+		</section>
+		<section class="sign-in" aria-labelledby="sign-in-heading">
+			<h2 id="sign-in-heading">Already have an account?</h2>
+			<form data-login-form>
+				<label>Username<input name="username" autocomplete="username" required minlength="3" maxlength="32"></label>
+				<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+				<button type="submit">Sign in</button>
+			</form>
+			<p class="status" data-status role="status" aria-live="polite"></p>
+		</section>
+	</main>
+	<script>
+		const form = document.querySelector('[data-login-form]');
+		const status = document.querySelector('[data-status]');
+		const suggestionForm = document.querySelector('[data-suggestion-form]');
+		const suggestionStatus = document.querySelector('[data-suggestion-status]');
+		fetch('/api/auth/me', { cache:'no-store' }).then(response => response.json()).then(data => {
+			if (data.user) location.replace('/');
+			else if (data.setupRequired) status.textContent = 'Owner setup is required. Set BOOTSTRAP_OWNER_USERNAME and BOOTSTRAP_OWNER_PASSWORD on the server, then restart it.';
+		}).catch(() => { status.textContent = 'Could not check the sign-in service. Try again later.'; });
+		form.addEventListener('submit', async event => {
+			event.preventDefault();
+			const button = form.querySelector('button');
+			button.disabled = true;
+			status.textContent = '';
+			try {
+				const response = await fetch('/api/auth/login', {
+					method:'POST',
+					headers:{ 'Content-Type':'application/json' },
+					body:JSON.stringify(Object.fromEntries(new FormData(form)))
+				});
+				const data = await response.json();
+				if (!response.ok) throw new Error(data.error || 'Sign in failed.');
+				location.replace('/');
+			} catch (error) {
+				status.textContent = error.message || 'Sign in failed. Check your connection.';
+				button.disabled = false;
+			}
+		});
+		suggestionForm.addEventListener('submit', async event => {
+			event.preventDefault();
+			const button = suggestionForm.querySelector('button');
+			button.disabled = true;
+			suggestionStatus.textContent = '';
+			try {
+				const response = await fetch('/api/account-suggestions', {
+					method:'POST',
+					headers:{ 'Content-Type':'application/json' },
+					body:JSON.stringify(Object.fromEntries(new FormData(suggestionForm)))
+				});
+				const data = await response.json();
+				if (!response.ok) throw new Error(data.error || 'Could not send your account request.');
+				suggestionForm.reset();
+				suggestionStatus.textContent = 'Request sent. An administrator can now review it.';
+			} catch (error) {
+				suggestionStatus.textContent = error.message || 'Could not send your request. Check your connection.';
+			} finally {
+				button.disabled = false;
+			}
+		});
+	</script>
+</body>
+</html>

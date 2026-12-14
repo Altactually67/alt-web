@@ -1,0 +1,22 @@
+window.altWebSplashTexts = [
+	'A different way to wander',
+	'Take the scenic route',
+	'The web, off the beaten path',
+	'Curiosity looks good on you',
+	'Your next detour starts here',
+	'Browse beyond the usual',
+	'Go where the links take you',
+	'Not all who wander are looking for Wi-Fi',
+	'Somewhere, a tab is waiting',
+	'Explore a little sideways',
+	'Make the internet feel a little less usual',
+	'You found the other side of the address bar',
+	'One more link can’t hurt',
+	'Open a door. Or a new tab.',
+	'The long way is the fun way',
+	'Your browser, your rabbit hole',
+	'Find something you weren’t searching for',
+	'Today’s forecast: scattered hyperlinks',
+	'Wander first, bookmark later',
+	'The web is wider than your homepage'
+];

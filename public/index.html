@@ -1,0 +1,1233 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#080d12">
+	<title>Alt-Web</title>
+	<script src="https://cdn.tailwindcss.com"></script>
+	<script src="/scram/scramjet.all.js"></script>
+	<script src="/baremux/index.js"></script>
+	<style>
+		:root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --accent:#5eead4; --accent-secondary:#bef264; --accent-rgb:94,234,212; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; background: #080d12; color: #e5e7eb; overflow: hidden; }
+		button, input { font: inherit; }
+		.glass { background: rgba(16, 25, 29, .82); border: 1px solid rgba(255,255,255,.075); backdrop-filter: blur(20px); }
+		.tab { position: relative; min-width: 90px; max-width: 210px; height: 38px; flex: 1 1 145px; display:flex; align-items:center; gap:9px; padding:0 10px 0 13px; border-radius:11px 11px 0 0; color:#9293a3; cursor:pointer; transition: background .2s, color .2s, opacity .2s, transform .2s; user-select:none; }
+		.tab:hover { color:#e7e7ef; background:rgba(255,255,255,.045); }
+		.tab.active { color:#f4f4f8; background:#142027; }
+		.tab.active::after { content:""; position:absolute; bottom:-1px; left:12px; right:12px; height:2px; border-radius:2px; background:linear-gradient(90deg,var(--accent),var(--accent-secondary)); }
+		.tab.closing { opacity:0; transform:translateY(7px) scale(.94); }
+		.tab.dragging { opacity:.4; transform:scale(.97); }
+		.tab-title { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; flex:1; font-size:12px; }
+		.close-tab { width:21px; height:21px; border-radius:7px; color:#888; font-size:17px; line-height:17px; transition:background .16s,color .16s,transform .16s; }
+		.close-tab:hover { background:rgba(255,255,255,.12); color:#fff; transform:scale(1.08); }
+		.toolbar-button { width:36px; height:36px; flex:none; display:grid; place-items:center; border-radius:11px; color:#a5b5b7; transition:background .16s,color .16s,transform .16s; }
+		.toolbar-button:hover { background:rgba(255,255,255,.09); color:#fff; transform:translateY(-1px); }
+		.toolbar-button:active { transform:scale(.92); }
+		.omni-wrap { position:relative; flex:1; min-width:80px; }
+		.omni-wrap:focus-within::before { opacity:1; }
+		.omni-wrap::before { content:""; position:absolute; inset:-1px; border-radius:13px; padding:1px; opacity:0; background:linear-gradient(110deg,#5eead4,#bef264,#67e8f9); -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0); -webkit-mask-composite:xor; mask-composite:exclude; transition:opacity .2s; pointer-events:none; }
+		#address { width:100%; height:38px; padding:0 14px; outline:0; color:#e5e7eb; background:rgba(4,4,10,.34); border:1px solid rgba(255,255,255,.055); border-radius:12px; font-size:13px; }
+		#address::placeholder { color:#777888; }
+		.viewport { position:absolute; inset:0; width:100%; height:100%; border:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .18s; }
+		.viewport.visible { opacity:1; pointer-events:auto; }
+		.tab-view { position:absolute; inset:0; overflow:hidden; background:#080d12; }
+		#start-page { position:absolute; inset:0; overflow:auto; background:#080d12; transition:background-position .15s; }
+		.settings-page { position:absolute; inset:0; overflow:auto; background:#080d12; }
+		@keyframes aurora-drift { from { background-position:0% 50%; } to { background-position:100% 50%; } }
+		@keyframes grid-warp { 0%,100% { transform:perspective(700px) rotateX(52deg) scale(1.45); background-position:0 0,0 0; } 50% { transform:perspective(700px) rotateX(64deg) scale(1.7); background-position:0 48px,48px 0; } }
+		@keyframes stars-twinkle { 0% { opacity:.3; filter:brightness(.75); } 35% { opacity:.95; filter:brightness(1.4); } 65% { opacity:.55; filter:brightness(.9); } 100% { opacity:1; filter:brightness(1.6); } }
+		@keyframes minimal-drift { from { background-position:0% 0%; } to { background-position:100% 100%; } }
+		@keyframes grid-preview-scroll { to { background-position:0 24px,24px 0; } }
+		@keyframes star-preview-twinkle { 0%,100% { opacity:.45; } 50% { opacity:1; } }
+		@keyframes preview-comet { 0%,35% { transform:translate(-10px,0); opacity:0; } 42% { opacity:1; } 85%,100% { transform:translate(110px,12px); opacity:0; } }
+		body.background-effect-aurora #start-page, body.background-effect-aurora .settings-page { background:radial-gradient(800px circle at var(--mouse-x,50%) var(--mouse-y,45%),rgba(var(--accent-rgb),.2),transparent 58%),radial-gradient(650px circle at 80% 10%,color-mix(in srgb,var(--accent-secondary) 13%,transparent),transparent 65%),linear-gradient(140deg,#080d12 20%,color-mix(in srgb,var(--accent) 10%,#080d12),#080d12 80%); background-size:140% 140%; animation:aurora-drift 22s ease-in-out infinite alternate; }
+		#start-page::before, .settings-page::before { content:""; position:absolute; inset:0; z-index:0; pointer-events:none; }
+		#start-page > :not(.background-effects), .settings-page > :not(.background-effects) { position:relative; z-index:1; }
+		.background-effects { display:none; position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
+		body.background-effect-stars .background-effects { display:block; }
+		.comet-canvas { display:block; width:100%; height:100%; }
+		body.background-effect-mesh #start-page, body.background-effect-mesh .settings-page { background:radial-gradient(700px circle at 80% 0%,rgba(var(--accent-rgb),.15),transparent 65%),#080d12; }
+		body.background-effect-mesh #start-page::before, body.background-effect-mesh .settings-page::before { inset:0; clip-path:inset(0); opacity:.68; transform-origin:50% 100%; background-image:linear-gradient(rgba(var(--accent-rgb),.24) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--accent-rgb),.24) 1px,transparent 1px); background-size:48px 48px; animation:grid-warp 7s ease-in-out infinite; }
+		body.background-effect-stars #start-page, body.background-effect-stars .settings-page { background:radial-gradient(700px circle at 70% 0%,rgba(var(--accent-rgb),.12),transparent 65%),#080d12; }
+		body.background-effect-stars #start-page::before, body.background-effect-stars .settings-page::before { background-image:radial-gradient(circle at 12% 18%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 78% 32%,var(--accent-secondary) 0 1px,transparent 1.8px),radial-gradient(circle at 42% 76%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 91% 83%,var(--accent) 0 1px,transparent 1.8px),radial-gradient(circle at 24% 61%,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 66% 11%,var(--accent-secondary) 0 1px,transparent 1.8px); background-size:190px 170px,230px 210px,270px 230px,310px 280px,340px 300px,380px 330px; animation:stars-twinkle 4.8s ease-in-out infinite alternate; }
+		body.background-effect-minimal #start-page, body.background-effect-minimal .settings-page { background:linear-gradient(180deg,#0d141b,#080d12 70%); background-size:180% 180%; animation:minimal-drift 28s ease-in-out infinite alternate; }
+		.bookmark-card { --mouse-x:50%; --mouse-y:50%; position:relative; overflow:hidden; transform-style:preserve-3d; transform:none; transition:transform .28s cubic-bezier(.2,.8,.2,1),border-color .25s,background .25s; }
+		.bookmark-card::before { content:""; position:absolute; inset:0; opacity:0; pointer-events:none; background:radial-gradient(190px circle at var(--mouse-x) var(--mouse-y),rgba(var(--accent-rgb),.18),transparent 72%); transition:opacity .2s; }
+		body.card-effect-glow .bookmark-card:hover, body.card-effect-glow-tilt .bookmark-card:hover { border-color:rgba(var(--accent-rgb),.38); background-color:rgba(20,39,42,.78); }
+		body.card-effect-glow .bookmark-card:hover::before, body.card-effect-glow-tilt .bookmark-card:hover::before { opacity:1; }
+		body.card-effect-tilt .bookmark-card, body.card-effect-glow-tilt .bookmark-card { transform:perspective(850px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)) translateZ(0); }
+		.bookmark-card > * { position:relative; }
+		body.card-effect-glow .search-glow:focus-within, body.card-effect-glow-tilt .search-glow:focus-within { box-shadow:0 0 0 1px rgba(var(--accent-rgb),.5),0 0 32px rgba(var(--accent-rgb),.16); border-color:rgba(var(--accent-rgb),.4); }
+		.clock { font-variant-numeric:tabular-nums; letter-spacing:-.055em; }
+		#start-page [data-clock] { background:linear-gradient(120deg,#f8fafc 20%,var(--accent) 58%,var(--accent-secondary)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+		.start-eyebrow { border-color:rgba(var(--accent-rgb),.16); background:rgba(var(--accent-rgb),.06); color:var(--accent); }
+		.start-eyebrow .brand-dot { background:var(--accent); box-shadow:0 0 10px var(--accent); }
+		.start-footer { color:#71878a; }
+		.tab > span:first-child { background-image:linear-gradient(135deg,var(--accent),var(--accent-secondary)); }
+		.tab-label { flex:1; min-width:0; }
+		.tab-group { display:none; overflow:hidden; color:#7f9a99; font-size:9px; line-height:11px; text-overflow:ellipsis; white-space:nowrap; }
+		.tab[data-group] .tab-group { display:block; }
+		.setting-control { width:100%; min-height:40px; padding:0 12px; color:#e5e7eb; background:#080d12; border:1px solid rgba(255,255,255,.1); border-radius:10px; }
+		.settings-panel { border:1px solid rgba(255,255,255,.08); background:rgba(16,25,29,.72); }
+		.settings-page button, .settings-page input, .settings-page select { font:inherit; }
+		.preset-option[aria-pressed="true"], .effect-choice[aria-pressed="true"] { border-color:rgba(var(--accent-rgb),.7); box-shadow:0 0 0 1px rgba(var(--accent-rgb),.25); }
+		.effect-choice { min-height:104px; }
+		.effect-preview { display:block; height:48px; border:1px solid rgba(255,255,255,.1); border-radius:8px; }
+		.effect-preview-aurora { background:linear-gradient(120deg,#0b1720,#2b716a,#152333,#121021); background-size:200% 100%; }
+		.effect-preview-mesh { background:repeating-linear-gradient(0deg,rgba(94,234,212,.18) 0 1px,transparent 1px 12px),repeating-linear-gradient(90deg,rgba(94,234,212,.18) 0 1px,transparent 1px 12px),#0b1720; background-size:24px 24px; animation:grid-preview-scroll 1.6s linear infinite; }
+		.effect-preview-stars { position:relative; overflow:hidden; background:radial-gradient(circle at 20% 30%,#fff 0 1px,transparent 1.5px),radial-gradient(circle at 72% 62%,#5eead4 0 1px,transparent 1.5px),#0b1720; background-size:34px 32px,46px 39px,auto; animation:star-preview-twinkle 2s ease-in-out infinite; }
+		.effect-preview-stars::before { content:""; position:absolute; top:4px; left:0; width:6px; height:6px; border-radius:50%; background:#fff; box-shadow:0 0 4px 2px rgba(94,234,212,.9),0 0 10px 4px rgba(94,234,212,.55); animation:preview-comet 3.2s ease-in infinite; }
+		.effect-preview-stars::after { content:""; position:absolute; top:6px; left:-26px; width:29px; height:2px; border-radius:100%; background:linear-gradient(90deg,transparent,rgba(94,234,212,.1),rgba(94,234,212,.72)); filter:drop-shadow(0 0 3px rgba(94,234,212,.7)); animation:preview-comet 3.2s ease-in infinite; }
+		.effect-preview-minimal { background:linear-gradient(180deg,#17212b,#080d12); background-size:180% 180%; animation:minimal-drift 8s ease-in-out infinite alternate; }
+		.effect-preview-cards { background:radial-gradient(circle at 25% 35%,rgba(94,234,212,.7),transparent 25%),linear-gradient(135deg,#102025,#17212b); }
+		.color-picker { width:40px; height:40px; padding:3px; border:1px solid rgba(255,255,255,.15); border-radius:10px; background:#080d12; cursor:pointer; }
+		.effect-toggle { accent-color:var(--accent); }
+		.notification-button { position:relative; }
+		.notification-badge { position:absolute; top:-3px; right:-3px; min-width:16px; height:16px; display:grid; place-items:center; border:2px solid #10191d; border-radius:999px; padding:0 3px; color:#071210; background:#5eead4; font-size:8px; font-weight:800; line-height:1; }
+		.notification-sidebar { position:fixed; top:72px; right:14px; bottom:14px; z-index:50; width:min(360px,calc(100vw - 28px)); display:flex; flex-direction:column; overflow:hidden; border:1px solid rgba(255,255,255,.1); border-radius:18px; background:rgba(12,19,23,.97); box-shadow:0 24px 80px #0009; backdrop-filter:blur(24px); }
+		.notification-sidebar[hidden] { display:none; }
+		.notification-sidebar-header { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid rgba(255,255,255,.07); padding:16px; }
+		.notification-sidebar-title { margin:0; color:#f1f5f5; font-size:14px; font-weight:650; }
+		.notification-sidebar-caption { margin:4px 0 0; color:#78888b; font-size:10px; }
+		.notification-close { width:30px; height:30px; border:0; border-radius:9px; color:#9aa8aa; background:rgba(255,255,255,.05); cursor:pointer; }
+		.notification-close:hover { color:#fff; background:rgba(255,255,255,.1); }
+		.notification-recent-list { min-height:0; flex:1; overflow:auto; padding:8px; }
+		.notification-recent-item { width:100%; display:flex; align-items:flex-start; gap:10px; border:0; border-radius:12px; padding:12px 10px; color:#d9e2e3; background:transparent; text-align:left; cursor:pointer; }
+		.notification-recent-item:hover { background:rgba(255,255,255,.055); }
+		.notification-recent-item.unread { background:rgba(94,234,212,.045); }
+		.notification-recent-icon { width:30px; height:30px; flex:none; display:grid; place-items:center; border-radius:10px; color:#5eead4; background:rgba(94,234,212,.1); }
+		.notification-recent-copy { min-width:0; flex:1; }
+		.notification-recent-heading { display:flex; justify-content:space-between; gap:8px; font-size:11px; font-weight:650; }
+		.notification-recent-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+		.notification-recent-time { flex:none; color:#718084; font-size:9px; font-weight:400; }
+		.notification-recent-body { display:-webkit-box; overflow:hidden; margin-top:5px; color:#8d9a9d; font-size:10px; line-height:1.5; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+		.notification-sidebar-status { margin:auto; padding:24px 16px; color:#849295; font-size:11px; text-align:center; }
+		.notification-sidebar-footer { border-top:1px solid rgba(255,255,255,.07); padding:12px; }
+		.notification-open-all { width:100%; min-height:40px; display:grid; place-items:center; border:1px solid rgba(94,234,212,.2); border-radius:11px; color:#5eead4; background:rgba(94,234,212,.06); font-size:11px; font-weight:650; text-decoration:none; }
+		.notification-open-all:hover { background:rgba(94,234,212,.11); }
+		body.effect-motion-off *, body.effect-motion-off *::before, body.effect-motion-off *::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
+		body.compact-tabs .tab { height:32px; min-width:80px; padding-top:0; padding-bottom:0; }
+		body.compact-tabs .tab-group { display:none; }
+		body.tabs-vertical #app-shell { flex-direction:row; }
+		body.tabs-vertical #browser-header { width:230px; flex:none; display:flex; flex-direction:column; padding:12px; }
+		body.tabs-vertical #tab-strip { flex:1; min-height:0; flex-direction:column; align-items:stretch; overflow-x:hidden; overflow-y:auto; }
+		body.tabs-vertical .tab { width:100%; max-width:none; min-width:0; flex:none; height:46px; border-radius:11px; }
+		body.tabs-vertical .tab.active::after { top:8px; bottom:8px; left:-1px; right:auto; width:2px; height:auto; }
+		body.tabs-vertical .tab-group { display:block; }
+		body.tabs-vertical #browser-toolbar { flex-wrap:wrap; }
+		body.tabs-vertical #browser-toolbar > div:first-child { width:100%; justify-content:space-between; }
+		body.tabs-vertical #browser-toolbar .omni-wrap { flex-basis:100%; }
+		body.tabs-vertical #browser-toolbar #new-tab, body.tabs-vertical #browser-toolbar #group-tab, body.tabs-vertical #browser-toolbar #customize-button { flex:1; }
+		body.tabs-vertical.compact-tabs .tab { height:32px; }
+		body.tabs-vertical.compact-tabs .tab-group { display:none; }
+		@media (max-width:640px) { .tab { flex-basis:100px; padding-left:9px; gap:6px; } .toolbar-button { width:32px; } }
+		@media (max-width:640px) { body.tabs-vertical #browser-header { width:190px; padding:8px; } body.tabs-vertical .toolbar-button { width:30px; } }
+	</style>
+</head>
+<body>
+	<main id="app-shell" class="h-screen flex flex-col">
+		<header id="browser-header" class="glass relative z-20 px-3 pt-2 shadow-2xl shadow-black/20">
+			<div id="tab-strip" class="flex items-end gap-1 overflow-x-auto" aria-label="Browser tabs"></div>
+			<div id="browser-toolbar" class="flex items-center gap-2 py-2">
+				<div class="flex items-center gap-1">
+					<button id="back-button" class="toolbar-button" title="Back" aria-label="Back"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 18-6-6 6-6M9 12h11"/></svg></button>
+					<button id="forward-button" class="toolbar-button" title="Forward" aria-label="Forward"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 18 6-6-6-6m6 6H4"/></svg></button>
+					<button id="reload-button" class="toolbar-button" title="Reload" aria-label="Reload"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7v5h-5M4.7 9A7 7 0 0 1 17 6l3 6M4 17v-5h5m10.3 3A7 7 0 0 1 7 18l-3-6"/></svg></button>
+					<button id="home-button" class="toolbar-button" title="Home" aria-label="Home"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></button>
+				</div>
+				<form id="address-form" class="omni-wrap"><input id="address" type="text" autocomplete="off" spellcheck="false" aria-label="Search or enter address" placeholder="Search or enter address"></form>
+				<button id="group-tab" class="toolbar-button" title="Group active tab" aria-label="Group active tab"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><path d="M13 16.5h8"/></svg></button>
+				<button id="chat-button" class="toolbar-button" type="button" title="Open chat" aria-label="Open chat"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 9h8M8 13h5"/></svg></button>
+				<button id="notifications-button" class="toolbar-button notification-button" type="button" title="Recent notifications" aria-label="Recent notifications" aria-expanded="false" aria-controls="notifications-sidebar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span id="notification-badge" class="notification-badge" hidden></span></button>
+				<button id="customize-button" class="toolbar-button" title="Customize appearance and layout" aria-label="Customize"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="4"/></svg></button>
+				<button id="new-tab" class="toolbar-button border border-white/10 bg-white/[.035] hover:!border-teal-300/30 hover:!text-teal-200 hover:shadow-[0_0_20px_rgba(45,212,191,.16)] hover:!scale-105" title="New tab" aria-label="New tab"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button>
+				<span id="account-name" class="hidden whitespace-nowrap text-[10px] text-slate-400 sm:inline"></span>
+				<button id="dev-link" class="toolbar-button hidden px-2 text-[10px] font-semibold" type="button" title="Access and moderation tools">DEV</button>
+				<button id="logout-button" class="toolbar-button w-auto px-2 text-[10px]" type="button" title="Sign out">Sign out</button>
+			</div>
+		</header>
+		<section id="browser-content" class="relative flex-1 overflow-hidden" aria-label="Browser viewport"></section>
+	</main>
+	<aside id="notifications-sidebar" class="notification-sidebar" aria-label="Recent notifications" hidden>
+		<header class="notification-sidebar-header">
+			<div><h2 class="notification-sidebar-title">Recent notifications</h2><p class="notification-sidebar-caption">The latest activity on your account</p></div>
+			<button id="notifications-close" class="notification-close" type="button" aria-label="Close notifications">×</button>
+		</header>
+		<div id="notification-recent-list" class="notification-recent-list" aria-live="polite"></div>
+		<div id="notification-sidebar-status" class="notification-sidebar-status" role="status" hidden></div>
+		<footer class="notification-sidebar-footer"><a id="notifications-open-all" class="notification-open-all" href="/notifications.html">Open notification app</a></footer>
+	</aside>
+
+	<template id="start-template">
+		<div id="start-page" class="flex flex-col items-center px-5 pt-[min(14vh,130px)]">
+			<div class="background-effects" aria-hidden="true"><canvas class="comet-canvas"></canvas></div>
+			<div class="w-full max-w-3xl text-center">
+				<div class="start-eyebrow mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium tracking-wide"><span class="brand-dot h-1.5 w-1.5 rounded-full"></span><span class="font-semibold tracking-[.14em]">ALT-WEB</span><span class="text-teal-100/35">/</span><span id="start-message">A different way to wander</span></div>
+				<h1 class="clock text-6xl font-semibold text-white sm:text-7xl" data-clock>--:--</h1>
+				<p class="mt-3 text-sm text-slate-400" data-date>Loading date…</p>
+				<form class="start-search search-glow mx-auto mt-10 flex h-14 max-w-2xl items-center gap-3 rounded-2xl border border-white/[.09] bg-white/[.055] px-5 shadow-xl shadow-black/20 backdrop-blur-xl transition-all">
+					<svg class="shrink-0 text-slate-400" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+					<input class="min-w-0 flex-1 bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-500" placeholder="Search the web or enter a URL" autocomplete="off" aria-label="Search the web">
+					<span class="hidden rounded-md border border-white/10 px-2 py-1 text-[10px] text-slate-500 sm:block">ENTER ↵</span>
+				</form>
+				<div class="mx-auto mt-12 max-w-2xl text-left">
+					<div class="mb-4 flex items-center justify-between"><h2 class="text-xs font-semibold uppercase tracking-[.18em] text-slate-500">Quick access</h2><span class="text-[11px] text-slate-600">Your favorite destinations</span></div>
+					<div class="bookmark-grid grid grid-cols-2 gap-3 sm:grid-cols-3"></div>
+				</div>
+			</div>
+			<div class="start-footer mt-auto pb-5 text-[10px] tracking-[.16em]">ALT-WEB&nbsp; · &nbsp;AN ALTERNATE WAY AROUND</div>
+		</div>
+	</template>
+
+	<template id="settings-template">
+		<div class="settings-page px-5 py-8 sm:px-8">
+			<div class="background-effects" aria-hidden="true"><canvas class="comet-canvas"></canvas></div>
+			<div class="mx-auto max-w-3xl">
+				<header class="mb-8 flex flex-wrap items-end justify-between gap-4">
+					<div><p class="mb-2 text-[10px] font-semibold tracking-[.2em] text-teal-300">ALT-WEB / PREFERENCES</p><h1 class="text-3xl font-semibold text-white">Settings</h1><p class="mt-2 text-sm text-slate-400">Make the browser yours. Changes are saved automatically.</p></div>
+					<button type="button" data-reset-settings class="rounded-xl border border-white/10 px-4 py-2 text-xs text-slate-300 transition hover:border-white/20 hover:text-white">Reset to defaults</button>
+				</header>
+				<section class="settings-panel mb-4 rounded-2xl p-5 sm:p-6">
+					<h2 class="text-sm font-semibold text-white">Color theme</h2><p class="mt-1 text-xs text-slate-500">Choose a preset or build your own two-color accent.</p>
+					<div data-color-presets class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
+					<div class="mt-5 grid gap-4 border-t border-white/[.07] pt-5 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+						<label class="text-xs font-medium text-slate-300">Preset name<input data-color-name class="setting-control mt-2" maxlength="32" placeholder="My custom theme"></label>
+						<label class="flex items-center gap-2 text-xs text-slate-400">Primary<input data-color-primary type="color" class="color-picker" aria-label="Custom primary color"></label>
+						<label class="flex items-center gap-2 text-xs text-slate-400">Secondary<input data-color-secondary type="color" class="color-picker" aria-label="Custom secondary color"></label>
+					</div>
+					<div class="mt-3 flex justify-end"><button type="button" data-save-color class="rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/15">Save color preset</button></div>
+					<div data-custom-presets class="mt-3 flex flex-wrap gap-2"></div>
+				</section>
+				<div class="grid gap-4 md:grid-cols-2">
+					<section class="settings-panel rounded-2xl p-5 sm:p-6">
+						<h2 class="text-sm font-semibold text-white">Browser layout</h2><p class="mt-1 text-xs text-slate-500">Choose how your tabs and controls are arranged.</p>
+						<label class="mt-5 block text-xs font-medium text-slate-300">Tab layout<select data-setting-layout class="setting-control mt-2"><option value="horizontal">Horizontal tab bar</option><option value="vertical">Vertical sidebar</option></select></label>
+						<label class="mt-5 flex cursor-pointer items-center justify-between gap-4 text-xs font-medium text-slate-300"><span>Compact tabs<span class="mt-1 block font-normal text-slate-500">Fit more tabs in the strip.</span></span><input data-setting-compact type="checkbox" class="effect-toggle h-4 w-4"></label>
+					</section>
+					<section class="settings-panel rounded-2xl p-5 sm:p-6 md:col-span-2">
+						<h2 class="text-sm font-semibold text-white">Background &amp; effects</h2><p class="mt-1 text-xs text-slate-500">Pick a visual style for the new-tab background and quick-access cards.</p>
+						<h3 class="mt-5 text-xs font-medium text-slate-300">Background style</h3>
+						<div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" data-background-options>
+							<button type="button" class="effect-choice rounded-xl border border-white/10 bg-white/[.025] p-2 text-left transition hover:bg-white/[.06]" data-background-effect="aurora" aria-pressed="false"><span class="effect-preview effect-preview-aurora"></span><span class="mt-2 block text-xs font-medium text-slate-200">Aurora</span><span class="mt-1 block text-[10px] text-slate-500">Animated color waves</span></button>
+							<button type="button" class="effect-choice rounded-xl border border-white/10 bg-white/[.025] p-2 text-left transition hover:bg-white/[.06]" data-background-effect="mesh" aria-pressed="false"><span class="effect-preview effect-preview-mesh"></span><span class="mt-2 block text-xs font-medium text-slate-200">Warping grid</span><span class="mt-1 block text-[10px] text-slate-500">Perspective lines in motion</span></button>
+							<button type="button" class="effect-choice rounded-xl border border-white/10 bg-white/[.025] p-2 text-left transition hover:bg-white/[.06]" data-background-effect="stars" aria-pressed="false"><span class="effect-preview effect-preview-stars"></span><span class="mt-2 block text-xs font-medium text-slate-200">Starfield</span><span class="mt-1 block text-[10px] text-slate-500">Twinkling stars and comets</span></button>
+							<button type="button" class="effect-choice rounded-xl border border-white/10 bg-white/[.025] p-2 text-left transition hover:bg-white/[.06]" data-background-effect="minimal" aria-pressed="false"><span class="effect-preview effect-preview-minimal"></span><span class="mt-2 block text-xs font-medium text-slate-200">Minimal</span><span class="mt-1 block text-[10px] text-slate-500">Clean, quiet gradient</span></button>
+						</div>
+						<h3 class="mt-6 text-xs font-medium text-slate-300">Quick-access card effect</h3>
+						<div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" data-card-effects>
+							<button type="button" class="effect-choice rounded-xl border border-white/10 bg-white/[.025] p-2 text-left transition hover:bg-white/[.06]" data-card-effect="glow-tilt" aria-pressed="false"><span class="effect-preview effect-preview-cards"></span><span class="mt-2 block text-xs font-medium text-slate-200">Glow + tilt</span><span class="mt-1 block text-[10px] text-slate-500">Light and perspective</span></button>
+							<button type="button" class="effect-choice rounded-xl border border-white/10 bg-white/[.025] p-2 text-left transition hover:bg-white/[.06]" data-card-effect="glow" aria-pressed="false"><span class="effect-preview effect-preview-cards"></span><span class="mt-2 block text-xs font-medium text-slate-200">Glow</span><span class="mt-1 block text-[10px] text-slate-500">Accent hover lighting</span></button>
+							<button type="button" class="effect-choice rounded-xl border border-white/10 bg-white/[.025] p-2 text-left transition hover:bg-white/[.06]" data-card-effect="tilt" aria-pressed="false"><span class="effect-preview effect-preview-cards"></span><span class="mt-2 block text-xs font-medium text-slate-200">Tilt</span><span class="mt-1 block text-[10px] text-slate-500">Pointer-driven perspective</span></button>
+							<button type="button" class="effect-choice rounded-xl border border-white/10 bg-white/[.025] p-2 text-left transition hover:bg-white/[.06]" data-card-effect="none" aria-pressed="false"><span class="effect-preview effect-preview-minimal"></span><span class="mt-2 block text-xs font-medium text-slate-200">None</span><span class="mt-1 block text-[10px] text-slate-500">Static cards</span></button>
+						</div>
+						<label class="mt-5 flex cursor-pointer items-center justify-between gap-4 text-xs font-medium text-slate-300"><span>Smooth transitions<span class="mt-1 block font-normal text-slate-500">Animate background and interface changes.</span></span><input data-effect="motion" type="checkbox" class="effect-toggle h-4 w-4"></label>
+					</section>
+				</div>
+				<p data-settings-status role="status" aria-live="polite" class="mt-5 text-right text-[11px] text-slate-500">All changes saved on this device.</p>
+			</div>
+		</div>
+	</template>
+
+	<script src="messages/splashes.js"></script>
+	<script>
+		(() => {
+			'use strict';
+		const { ScramjetController } = $scramjetLoadController();
+		const scramjet = new ScramjetController({
+			files: {
+				wasm: '/scram/scramjet.wasm.wasm',
+				all: '/scram/scramjet.all.js',
+				sync: '/scram/scramjet.sync.js'
+			}
+		});
+		scramjet.init();
+		const proxyConnection = new BareMux.BareMuxConnection('/baremux/worker.js');
+		let proxySetup;
+		let accountRole = null;
+		async function ensureProxyReady() {
+			if (!proxySetup) {
+				proxySetup = (async () => {
+					if (!('serviceWorker' in navigator)) {
+						throw new Error('This browser does not support service workers.');
+					}
+					await navigator.serviceWorker.register('/offline-sw.js');
+					await navigator.serviceWorker.ready;
+					const wispUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/wisp/`;
+					const transport = '/libcurl/index.mjs';
+					if ((await proxyConnection.getTransport()) !== transport) {
+						await proxyConnection.setTransport(transport, [{ websocket: wispUrl }]);
+					}
+				})().catch(error => {
+					proxySetup = null;
+					throw error;
+				});
+			}
+			return proxySetup;
+		}
+			const tabStrip = document.getElementById('tab-strip');
+			const content = document.getElementById('browser-content');
+			const address = document.getElementById('address');
+			const tabs = [];
+			const internalPagePaths = {
+				'internal://games': '/games.html',
+				'internal://movies': '/movies.html',
+				'internal://chat': '/chat.html',
+				'internal://notifications': '/notifications.html',
+				'internal://dev': '/dev.html'
+			};
+			function internalPagePath(url) {
+				const queryIndex = url.indexOf('?');
+				const route = queryIndex < 0 ? url : url.slice(0, queryIndex);
+				const path = internalPagePaths[route];
+				return path ? `${path}${queryIndex < 0 ? '' : url.slice(queryIndex)}` : null;
+			}
+			const defaultSettings = {
+				layout: 'horizontal',
+				accent: 'teal',
+				customColors: { primary: '#5eead4', secondary: '#bef264' },
+				compact: false,
+				backgroundEffect: 'aurora',
+				cardEffect: 'glow-tilt',
+				effects: { motion: true }
+			};
+			const backgroundEffects = ['aurora', 'mesh', 'stars', 'minimal'];
+			const cardEffects = ['glow-tilt', 'glow', 'tilt', 'none'];
+			const accents = {
+				teal: { name: 'Teal & lime', primary: '#5eead4', secondary: '#bef264' },
+				violet: { name: 'Violet & pink', primary: '#c4b5fd', secondary: '#f0abfc' },
+				amber: { name: 'Amber & orange', primary: '#fbbf24', secondary: '#fb923c' },
+				ocean: { name: 'Ocean blue', primary: '#60a5fa', secondary: '#22d3ee' },
+				rose: { name: 'Rose & coral', primary: '#fb7185', secondary: '#fda4af' }
+			};
+			let activeId = null;
+			let draggingId = null;
+			let nextId = 1;
+			let cometAnimationFrame = 0;
+			let activeCometCanvas = null;
+
+			const defaultBookmarks = [
+				{ title: 'YouTube', url: 'https://www.youtube.com', icon: '▶', color: 'text-red-400' },
+				{ title: 'Discord', url: 'https://discord.com', icon: '◉', color: 'text-indigo-300' },
+				{ title: 'Reddit', url: 'https://www.reddit.com', icon: '◉', color: 'text-orange-400' },
+				{ title: 'Arcade & Games', url: 'internal://games', icon: '✦', color: 'text-teal-300' },
+				{ title: 'Movie Library', url: 'internal://movies', icon: '▣', color: 'text-rose-300' },
+				{ title: 'v86 Emulator', url: 'internal://v86', icon: '▣', color: 'text-cyan-300' }
+			];
+			const startMessages = window.altWebSplashTexts;
+			if (!Array.isArray(startMessages) || startMessages.length === 0) {
+				throw new Error('Alt-Web splash messages could not be loaded.');
+			}
+
+			function isHexColor(value) { return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value); }
+			function normalizeColor(value, fallback) { return isHexColor(value) ? value : fallback; }
+			function readSettings() {
+				try {
+					const saved = JSON.parse(localStorage.getItem('orbit-settings') || '{}');
+					const oldEffectsEnabled = saved.effects !== false;
+					const oldEffects = saved.effects && typeof saved.effects === 'object' ? saved.effects : {};
+					const oldGlow = typeof oldEffects.glow === 'boolean' ? oldEffects.glow : oldEffectsEnabled;
+					const oldTilt = typeof oldEffects.tilt === 'boolean' ? oldEffects.tilt : oldEffectsEnabled;
+					const inferredCardEffect = oldGlow && oldTilt ? 'glow-tilt' : oldGlow ? 'glow' : oldTilt ? 'tilt' : 'none';
+					return {
+						layout: saved.layout === 'vertical' ? 'vertical' : 'horizontal',
+						accent: saved.accent === 'custom' ? 'custom' : (Object.hasOwn(accents, saved.accent) ? saved.accent : 'teal'),
+						customColors: {
+							primary: normalizeColor(saved.customColors?.primary, defaultSettings.customColors.primary),
+							secondary: normalizeColor(saved.customColors?.secondary, defaultSettings.customColors.secondary)
+						},
+						compact: saved.compact === true,
+						backgroundEffect: backgroundEffects.includes(saved.backgroundEffect)
+							? saved.backgroundEffect
+							: (oldEffects.ambient === false ? 'minimal' : defaultSettings.backgroundEffect),
+						cardEffect: cardEffects.includes(saved.cardEffect) ? saved.cardEffect : inferredCardEffect,
+						effects: { motion: typeof oldEffects.motion === 'boolean' ? oldEffects.motion : oldEffectsEnabled }
+					};
+				} catch (error) {
+					console.error('Browser appearance settings could not be loaded.', error);
+					return {
+						...defaultSettings,
+						customColors: { ...defaultSettings.customColors },
+						effects: { ...defaultSettings.effects }
+					};
+				}
+			}
+			let settings = readSettings();
+			function colorsForSettings() {
+				return settings.accent === 'custom' ? settings.customColors : accents[settings.accent];
+			}
+			function applySettings() {
+				document.body.classList.toggle('tabs-vertical', settings.layout === 'vertical');
+				document.body.classList.toggle('compact-tabs', settings.compact);
+				for (const effect of backgroundEffects) document.body.classList.toggle(`background-effect-${effect}`, settings.backgroundEffect === effect);
+				for (const effect of cardEffects) document.body.classList.toggle(`card-effect-${effect}`, settings.cardEffect === effect);
+				document.body.classList.toggle('effect-motion-off', !settings.effects.motion);
+				const colors = colorsForSettings();
+				const primary = colors.primary;
+				const rgb = [1, 3, 5].map(index => Number.parseInt(primary.slice(index, index + 2), 16)).join(',');
+				document.documentElement.style.setProperty('--accent', primary);
+				document.documentElement.style.setProperty('--accent-secondary', colors.secondary);
+				document.documentElement.style.setProperty('--accent-rgb', rgb);
+				syncCometAnimation();
+			}
+			function saveSettings() {
+				try {
+					localStorage.setItem('orbit-settings', JSON.stringify(settings));
+					return true;
+				}
+				catch (error) {
+					console.error('Browser appearance settings could not be saved.', error);
+					window.alert('Your appearance settings could not be saved in this browser.');
+					return false;
+				}
+			}
+			applySettings();
+
+			function readColorPresets() {
+				try {
+					const saved = JSON.parse(localStorage.getItem('orbit-color-presets') || '[]');
+					if (!Array.isArray(saved)) throw new TypeError('Saved color presets must be a list.');
+					return saved.filter(preset => preset && typeof preset.name === 'string' && preset.name.trim() &&
+						isHexColor(preset.primary) && isHexColor(preset.secondary))
+						.map(preset => ({ name: preset.name.trim().slice(0, 32), primary: preset.primary, secondary: preset.secondary }));
+				} catch (error) {
+					console.error('Custom color presets could not be loaded.', error);
+					return [];
+				}
+			}
+			let colorPresets = readColorPresets();
+
+			function readBookmarks() {
+				try {
+					const saved = JSON.parse(localStorage.getItem('orbit-bookmarks') || '[]');
+					return [...defaultBookmarks, ...(Array.isArray(saved) ? saved : [])];
+				} catch { return defaultBookmarks; }
+			}
+
+			function getTab(id = activeId) { return tabs.find(tab => tab.id === id); }
+			function stopCometAnimation() {
+				if (cometAnimationFrame) cancelAnimationFrame(cometAnimationFrame);
+				cometAnimationFrame = 0;
+				activeCometCanvas = null;
+			}
+			function syncCometAnimation(tab = getTab()) {
+				const canvas = tab?.page.querySelector('.comet-canvas');
+				if (!tab || tab.id !== activeId || tab.page.hidden || settings.backgroundEffect !== 'stars' || !canvas) {
+					stopCometAnimation();
+					return;
+				}
+				if (canvas === activeCometCanvas) return;
+				stopCometAnimation();
+				const context = canvas.getContext('2d');
+				if (!context) {
+					console.error('The comet effect requires a 2D canvas context.');
+					return;
+				}
+
+				activeCometCanvas = canvas;
+				const startedAt = performance.now();
+				const comets = [
+					{
+						period: 16000, duration: 3900, phase: 0, trail: [],
+						start: [-0.08, 0.24], control1: [0.18, 0.03], control2: [0.72, 0.1], end: [1.08, 0.4],
+						width: 2.2, radius: 2.4
+					},
+					{
+						period: 20500, duration: 3600, phase: 13300, trail: [],
+						start: [1.08, 0.12], control1: [0.83, 0.08], control2: [0.62, 0.58], end: [0.32, 0.82],
+						width: 1.6, radius: 1.9
+					}
+				];
+				let canvasWidth = 0;
+				let canvasHeight = 0;
+				let pixelRatio = 1;
+
+				function positionOnPath(path, progress, width, height) {
+					const inverse = 1 - progress;
+					const a = inverse * inverse * inverse;
+					const b = 3 * inverse * inverse * progress;
+					const c = 3 * inverse * progress * progress;
+					const d = progress * progress * progress;
+					return {
+						x: (a * path.start[0] + b * path.control1[0] + c * path.control2[0] + d * path.end[0]) * width,
+						y: (a * path.start[1] + b * path.control1[1] + c * path.control2[1] + d * path.end[1]) * height
+					};
+				}
+				function drawTrail(comet, now, width, height, rgb) {
+					const elapsed = now - startedAt + comet.phase;
+					const cycle = Math.floor(elapsed / comet.period);
+					const cycleTime = elapsed % comet.period;
+					if (comet.cycle !== cycle) {
+						comet.cycle = cycle;
+						comet.trail = [];
+					}
+					const flying = cycleTime < comet.duration;
+					if (flying) {
+						const time = cycleTime / comet.duration;
+						const progress = time * time * (3 - 2 * time);
+						comet.head = positionOnPath(comet, progress, width, height);
+						comet.trail.push({ ...comet.head, time: now });
+					}
+					const trailLifetime = 850;
+					while (comet.trail.length && (comet.trail[0].time < now - trailLifetime || comet.trail.length > 90)) {
+						comet.trail.shift();
+					}
+					const fade = flying ? 1 : Math.max(0, 1 - (cycleTime - comet.duration) / 700);
+					if (fade <= 0 || comet.trail.length < 2) return;
+
+					const tail = comet.trail[0];
+					const head = comet.trail[comet.trail.length - 1];
+					context.save();
+					context.globalAlpha = fade;
+					context.lineCap = 'round';
+					context.lineJoin = 'round';
+					context.beginPath();
+					context.moveTo(tail.x, tail.y);
+					for (const point of comet.trail.slice(1)) context.lineTo(point.x, point.y);
+					const glow = context.createLinearGradient(tail.x, tail.y, head.x, head.y);
+					glow.addColorStop(0, `rgba(${rgb},0)`);
+					glow.addColorStop(0.65, `rgba(${rgb},0.12)`);
+					glow.addColorStop(1, `rgba(${rgb},0.72)`);
+					context.strokeStyle = glow;
+					context.lineWidth = comet.width * 4;
+					context.shadowColor = `rgba(${rgb},0.8)`;
+					context.shadowBlur = 12;
+					context.stroke();
+
+					context.beginPath();
+					context.moveTo(tail.x, tail.y);
+					for (const point of comet.trail.slice(1)) context.lineTo(point.x, point.y);
+					const core = context.createLinearGradient(tail.x, tail.y, head.x, head.y);
+					core.addColorStop(0, `rgba(${rgb},0)`);
+					core.addColorStop(0.72, `rgba(${rgb},0.24)`);
+					core.addColorStop(1, 'rgba(255,255,255,0.95)');
+					context.strokeStyle = core;
+					context.lineWidth = comet.width;
+					context.shadowBlur = 0;
+					context.stroke();
+
+					if (flying) {
+						const halo = context.createRadialGradient(head.x, head.y, 0, head.x, head.y, 17);
+						halo.addColorStop(0, 'rgba(255,255,255,0.95)');
+						halo.addColorStop(0.14, `rgba(${rgb},0.9)`);
+						halo.addColorStop(1, `rgba(${rgb},0)`);
+						context.fillStyle = halo;
+						context.beginPath();
+						context.arc(head.x, head.y, 17, 0, Math.PI * 2);
+						context.fill();
+						context.fillStyle = '#fff';
+						context.beginPath();
+						context.arc(head.x, head.y, comet.radius, 0, Math.PI * 2);
+						context.fill();
+					}
+					context.restore();
+				}
+				function draw(now) {
+					if (activeCometCanvas !== canvas || !canvas.isConnected || tab.page.hidden || settings.backgroundEffect !== 'stars') {
+						if (activeCometCanvas === canvas) stopCometAnimation();
+						return;
+					}
+					const bounds = canvas.getBoundingClientRect();
+					const ratio = Math.min(window.devicePixelRatio || 1, 2);
+					if (bounds.width !== canvasWidth || bounds.height !== canvasHeight || ratio !== pixelRatio) {
+						canvasWidth = bounds.width;
+						canvasHeight = bounds.height;
+						pixelRatio = ratio;
+						canvas.width = Math.round(canvasWidth * pixelRatio);
+						canvas.height = Math.round(canvasHeight * pixelRatio);
+						context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+						comets.forEach(comet => { comet.trail = []; comet.cycle = undefined; });
+					}
+					if (!canvasWidth || !canvasHeight) {
+						cometAnimationFrame = requestAnimationFrame(draw);
+						return;
+					}
+					context.clearRect(0, 0, canvasWidth, canvasHeight);
+					const rgb = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim();
+					comets.forEach(comet => drawTrail(comet, now, canvasWidth, canvasHeight, rgb));
+					cometAnimationFrame = requestAnimationFrame(draw);
+				}
+				cometAnimationFrame = requestAnimationFrame(draw);
+			}
+			function titleFor(url) {
+				url = url.split('?')[0];
+				if (url === 'internal://newtab') return 'New Tab';
+				if (url === 'internal://games') return 'Arcade & Games';
+				if (url === 'internal://movies') return 'Movie Library';
+				if (url === 'internal://v86') return 'v86 Emulator';
+				if (url === 'internal://settings') return 'Settings';
+				if (url === 'internal://chat') return 'Community Chat';
+				if (url === 'internal://notifications') return 'Notifications';
+				if (url === 'internal://dev') return 'Access Console';
+				try { return new URL(url).hostname.replace(/^www\./, '') || 'New Tab'; } catch { return 'New Tab'; }
+			}
+			function webTargetFor(url) {
+				try {
+					const page = new URL(url, window.location.href);
+					return page.protocol === 'http:' || page.protocol === 'https:' ? page.href : null;
+				} catch { return null; }
+			}
+			async function showTabDestination(tab) {
+				const target = webTargetFor(tab.url);
+				if (target && accountRole === 'guest') {
+					tab.accessDenied = true;
+					tab.frame.src = 'about:blank';
+					tab.frame.classList.remove('visible');
+					tab.page.replaceChildren();
+					const screen = document.createElement('div');
+					screen.className = 'flex h-full items-center justify-center overflow-auto px-6 py-10';
+					screen.innerHTML = '<section role="alert" class="w-full max-w-md rounded-2xl border border-red-400/20 bg-slate-900/90 p-8 shadow-2xl"><p class="text-[10px] font-bold tracking-[.2em] text-red-300">ERROR 403</p><h1 class="mt-4 text-2xl font-semibold text-white">Access denied</h1><p class="mt-3 text-sm leading-6 text-slate-400">Guest accounts can view Alt-Web pages, but cannot open external websites. Sign in with a member account for web access.</p></section>';
+					tab.page.appendChild(screen);
+					tab.page.hidden = false;
+					if (tab.id === activeId) updateNavigationButtons(tab);
+					return;
+				}
+				tab.accessDenied = false;
+				tab.offlineFallback = Boolean(target && !navigator.onLine);
+				if (tab.offlineFallback) {
+					tab.frame.src = `/offline.html?retry=${encodeURIComponent(target)}`;
+					tab.frame.classList.add('visible');
+					return;
+				}
+				await ensureProxyReady();
+				if (!tab.proxyFrame) {
+					const proxyFrame = scramjet.createFrame();
+					proxyFrame.frame.className = 'viewport';
+					proxyFrame.frame.title = tab.title;
+					proxyFrame.frame.referrerPolicy = 'strict-origin-when-cross-origin';
+					tab.frame.replaceWith(proxyFrame.frame);
+					tab.frame = proxyFrame.frame;
+					tab.proxyFrame = proxyFrame;
+				}
+				tab.proxyFrame.frame.title = tab.title;
+				await tab.proxyFrame.go(tab.url);
+				tab.frame.classList.add('visible');
+			}
+
+			function showInternalPage(tab, path) {
+				if (tab.proxyFrame) {
+					const frame = document.createElement('iframe');
+					frame.className = 'viewport';
+					frame.title = tab.title;
+					frame.referrerPolicy = 'strict-origin-when-cross-origin';
+					tab.frame.replaceWith(frame);
+					tab.frame = frame;
+					tab.proxyFrame = null;
+				}
+				tab.frame.title = tab.title;
+				tab.frame.src = path;
+				tab.frame.hidden = false;
+				tab.frame.classList.add('visible');
+			}
+
+			function addTab(url = 'internal://newtab', options = {}) {
+				const tab = { id: nextId++, title: titleFor(url), url, history: [url], historyIndex: 0, frame: null, page: null, proxyFrame: null, offlineFallback: false, accessDenied: false };
+				tabs.push(tab);
+				const frame = document.createElement('iframe');
+				frame.className = 'viewport';
+				frame.title = tab.title;
+				frame.referrerPolicy = 'strict-origin-when-cross-origin';
+				content.appendChild(frame);
+				tab.frame = frame;
+				const page = document.createElement('div');
+				page.className = 'tab-view';
+				page.hidden = true;
+				content.appendChild(page);
+				tab.page = page;
+				if (url === 'internal://newtab') buildStartPage(tab);
+				else if (url === 'internal://settings') buildSettingsPage(tab);
+				else if (internalPagePath(url)) showInternalPage(tab, internalPagePath(url));
+				renderTab(tab);
+				activateTab(tab.id);
+				if (!options.noAnimation) requestAnimationFrame(() => tab.el?.classList.add('tab-ready'));
+				return tab;
+			}
+
+			function renderTab(tab) {
+				const el = document.createElement('div');
+				el.className = `tab${tab.id === activeId ? ' active' : ''}`;
+				el.draggable = true;
+				el.dataset.id = tab.id;
+				el.innerHTML = `<span class="h-2 w-2 shrink-0 rounded-full bg-gradient-to-br from-indigo-400 to-violet-400 opacity-75"></span><span class="tab-label"><span class="tab-title"></span><span class="tab-group"></span></span><button class="close-tab" aria-label="Close tab" title="Close tab">×</button>`;
+				el.querySelector('.tab-title').textContent = tab.title;
+				el.querySelector('.tab-group').textContent = tab.group || '';
+				el.title = tab.group ? `${tab.title} · ${tab.group}` : tab.title;
+				if (tab.group) el.dataset.group = tab.group;
+				el.addEventListener('click', event => {
+					if (!event.target.closest('.close-tab')) activateTab(tab.id);
+				});
+				el.querySelector('.close-tab').addEventListener('click', event => { event.stopPropagation(); closeTab(tab.id); });
+				el.addEventListener('dragstart', event => { draggingId = tab.id; el.classList.add('dragging'); event.dataTransfer.effectAllowed = 'move'; });
+				el.addEventListener('dragend', () => { draggingId = null; el.classList.remove('dragging'); });
+				el.addEventListener('dragover', event => event.preventDefault());
+				el.addEventListener('drop', event => {
+					event.preventDefault();
+					const from = tabs.findIndex(item => item.id === draggingId);
+					const to = tabs.findIndex(item => item.id === tab.id);
+					if (from < 0 || to < 0 || from === to) return;
+					const [moved] = tabs.splice(from, 1);
+					tabs.splice(to, 0, moved);
+					renderTabs();
+				});
+				tab.el = el;
+				tabStrip.appendChild(el);
+			}
+
+			function renderTabs() {
+				tabStrip.replaceChildren();
+				tabs.forEach(tab => renderTab(tab));
+			}
+
+			function activateTab(id) {
+				const tab = getTab(id);
+				if (!tab) return;
+				activeId = id;
+				tabs.forEach(item => {
+					item.el?.classList.toggle('active', item.id === id);
+					item.frame.classList.toggle('visible', item.id === id && !item.accessDenied && (internalPagePath(item.url) || !item.url.startsWith('internal://')));
+					item.page.hidden = item.id !== id || (!item.accessDenied && !['internal://newtab', 'internal://settings'].includes(item.url));
+				});
+				address.value = tab.url.startsWith('internal://') ? tab.url : tab.url;
+				updateNavigationButtons(tab);
+				tab.el?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+				syncCometAnimation(tab);
+			}
+
+			function closeTab(id) {
+				const index = tabs.findIndex(tab => tab.id === id);
+				if (index < 0) return;
+				const tab = tabs[index];
+				tab.el.classList.add('closing');
+				window.setTimeout(() => {
+					const currentIndex = tabs.findIndex(item => item.id === id);
+					if (currentIndex < 0) return;
+					tab.frame.remove(); tab.page.remove(); tab.el.remove(); tabs.splice(currentIndex, 1);
+					if (!tabs.length) addTab();
+					else if (activeId === id) activateTab(tabs[Math.max(0, currentIndex - 1)].id);
+					else renderTabs();
+				}, 170);
+			}
+
+			function routeFor(input) {
+				const value = input.trim();
+				if (!value || value === 'internal://newtab') return { url: 'internal://newtab', title: 'New Tab' };
+				if (/^internal:\/\/(games|movies|v86|settings|chat|notifications|dev)(\?[^#]*)?$/i.test(value)) {
+					const url = value.toLowerCase();
+					return { url, title: titleFor(url) };
+				}
+				let target;
+				if (/^[a-z][a-z\d+.-]*:\/\//i.test(value)) target = value;
+				else if (/^(localhost|[\w-]+\.)+[a-z]{2,}([:/?#]|$)/i.test(value) || /^localhost([:/?#]|$)/i.test(value)) target = `https://${value}`;
+				else target = `https://duckduckgo.com/?q=${encodeURIComponent(value)}`;
+				return { url: target, title: titleFor(target) };
+			}
+
+			function navigate(input, tab = getTab()) {
+				if (!tab) return;
+				const result = routeFor(input);
+				tab.accessDenied = false;
+				if (tab.url !== result.url) {
+					tab.history = tab.history.slice(0, tab.historyIndex + 1);
+					tab.history.push(result.url);
+					tab.historyIndex = tab.history.length - 1;
+				}
+				tab.url = result.url;
+				tab.title = result.title;
+				tab.el.querySelector('.tab-title').textContent = result.title;
+				tab.frame.classList.remove('visible');
+				tab.page.hidden = true;
+				if (result.url === 'internal://newtab') {
+					tab.page.hidden = false;
+					buildStartPage(tab);
+				} else if (result.url === 'internal://settings') {
+					tab.page.hidden = false;
+					buildSettingsPage(tab);
+				} else if (internalPagePath(result.url)) {
+					showInternalPage(tab, internalPagePath(result.url));
+				} else {
+					tab.frame.hidden = false;
+					showTabDestination(tab).catch(error => {
+						console.error('Scramjet could not open this page.', error);
+						window.alert(`Scramjet could not open this page: ${error.message}`);
+					});
+				}
+				syncCometAnimation(tab);
+				if (tab.id === activeId) { address.value = result.url; updateNavigationButtons(tab); }
+			}
+
+			function updateNavigationButtons(tab) {
+				document.getElementById('back-button').disabled = tab.historyIndex <= 0;
+				document.getElementById('forward-button').disabled = tab.historyIndex >= tab.history.length - 1;
+				document.getElementById('back-button').style.opacity = tab.historyIndex <= 0 ? '.45' : '1';
+				document.getElementById('forward-button').style.opacity = tab.historyIndex >= tab.history.length - 1 ? '.45' : '1';
+			}
+
+			function goHistory(direction) {
+				const tab = getTab();
+				if (!tab) return;
+				const next = tab.historyIndex + direction;
+				if (next < 0 || next >= tab.history.length) return;
+				tab.historyIndex = next;
+				const url = tab.history[next];
+				tab.url = url;
+				tab.accessDenied = false;
+				tab.title = titleFor(url);
+				tab.el.querySelector('.tab-title').textContent = tab.title;
+				if (url === 'internal://newtab') { tab.frame.classList.remove('visible'); tab.page.hidden = false; buildStartPage(tab); }
+				else if (url === 'internal://settings') { tab.frame.classList.remove('visible'); tab.page.hidden = false; buildSettingsPage(tab); }
+				else if (internalPagePath(url)) { tab.page.hidden = true; showInternalPage(tab, internalPagePath(url)); }
+				else {
+					tab.page.hidden = true;
+					tab.frame.hidden = false;
+					showTabDestination(tab).catch(error => {
+						console.error('Scramjet could not restore this page.', error);
+						window.alert(`Scramjet could not restore this page: ${error.message}`);
+					});
+				}
+				syncCometAnimation(tab);
+				address.value = url;
+				updateNavigationButtons(tab);
+			}
+
+			function buildStartPage(tab) {
+				const template = document.getElementById('start-template');
+				tab.page.replaceChildren(template.content.cloneNode(true));
+				const start = tab.page.querySelector('#start-page');
+				const grid = tab.page.querySelector('.bookmark-grid');
+				const updateClock = () => {
+					const now = new Date();
+					tab.page.querySelector('[data-clock]').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+					tab.page.querySelector('[data-date]').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+				};
+				updateClock();
+				const timer = window.setInterval(() => { if (!tab.page.isConnected || tab.url !== 'internal://newtab') window.clearInterval(timer); else updateClock(); }, 1000);
+				const message = tab.page.querySelector('#start-message');
+				message.textContent = startMessages[Math.floor(Math.random() * startMessages.length)];
+				start.addEventListener('mousemove', event => {
+					const rect = start.getBoundingClientRect();
+					start.style.setProperty('--mouse-x', `${event.clientX - rect.left}px`);
+					start.style.setProperty('--mouse-y', `${event.clientY - rect.top}px`);
+				}, { passive: true });
+				readBookmarks().forEach(bookmark => {
+					const card = document.createElement('button');
+					card.type = 'button';
+					card.className = 'bookmark-card glass flex min-h-[78px] items-center gap-3 rounded-2xl px-4 py-3 text-left';
+					card.innerHTML = `<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[.06] text-xl ${bookmark.color || 'text-teal-300'}">${bookmark.icon || '✦'}</span><span class="min-w-0"><span class="block truncate text-sm font-medium text-slate-200"></span><span class="block truncate pt-1 text-[10px] text-slate-500"></span></span>`;
+					card.querySelector('.text-sm').textContent = bookmark.title;
+					card.querySelector('.text-\\[10px\\]').textContent = bookmark.url.replace(/^https?:\/\//, '');
+					card.addEventListener('mousemove', event => {
+						const rect = card.getBoundingClientRect();
+						const x = event.clientX - rect.left, y = event.clientY - rect.top;
+						card.style.setProperty('--mouse-x', `${x}px`); card.style.setProperty('--mouse-y', `${y}px`);
+						card.style.setProperty('--tilt-x', `${((y / rect.height) - .5) * -5}deg`);
+						card.style.setProperty('--tilt-y', `${((x / rect.width) - .5) * 5}deg`);
+					}, { passive: true });
+					card.addEventListener('mouseleave', () => { card.style.setProperty('--tilt-x', '0deg'); card.style.setProperty('--tilt-y', '0deg'); });
+					card.addEventListener('click', () => navigate(bookmark.url, tab));
+					grid.appendChild(card);
+				});
+				const add = document.createElement('button');
+				add.type = 'button';
+				add.className = 'bookmark-card glass flex min-h-[78px] items-center gap-3 rounded-2xl border-dashed px-4 py-3 text-left transition';
+				add.innerHTML = '<span class="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-400/10 text-xl text-teal-300">+</span><span class="text-sm font-medium text-slate-400">Add Bookmark</span>';
+				add.addEventListener('click', () => {
+					const title = window.prompt('Bookmark name');
+					if (!title?.trim()) return;
+					const rawUrl = window.prompt('Bookmark URL (or internal://games / internal://movies / internal://v86 / internal://settings)');
+					if (!rawUrl?.trim()) return;
+					let url = rawUrl.trim();
+					if (!url.startsWith('internal://') && !/^[a-z][a-z\d+.-]*:\/\//i.test(url)) url = `https://${url}`;
+					try {
+						const saved = JSON.parse(localStorage.getItem('orbit-bookmarks') || '[]');
+						saved.push({ title: title.trim(), url, icon: '✦', color: 'text-teal-300' });
+						localStorage.setItem('orbit-bookmarks', JSON.stringify(saved));
+						buildStartPage(tab);
+					} catch { window.alert('Bookmarks could not be saved in this browser.'); }
+				});
+				grid.appendChild(add);
+				const searchForm = tab.page.querySelector('.start-search');
+				searchForm.addEventListener('submit', event => { event.preventDefault(); navigate(searchForm.querySelector('input').value, tab); });
+				syncCometAnimation(tab);
+			}
+
+			function buildSettingsPage(tab) {
+				const template = document.getElementById('settings-template');
+				tab.page.replaceChildren(template.content.cloneNode(true));
+				const page = tab.page.querySelector('.settings-page');
+				const presetContainer = page.querySelector('[data-color-presets]');
+				const customContainer = page.querySelector('[data-custom-presets]');
+				const primaryInput = page.querySelector('[data-color-primary]');
+				const secondaryInput = page.querySelector('[data-color-secondary]');
+				const status = page.querySelector('[data-settings-status]');
+
+				function showSaveStatus(saved = saveSettings()) {
+					status.textContent = saved ? 'All changes saved on this device.' : 'Changes could not be saved.';
+				}
+				function syncColorInputs() {
+					const colors = colorsForSettings();
+					primaryInput.value = colors.primary;
+					secondaryInput.value = colors.secondary;
+				}
+				function setAccent(accent, customColors) {
+					settings.accent = accent;
+					if (customColors) settings.customColors = { ...customColors };
+					applySettings();
+					syncColorInputs();
+					renderPresets();
+					syncCometAnimation(tab);
+					showSaveStatus();
+				}
+				function renderPresets() {
+					presetContainer.replaceChildren();
+					for (const [key, preset] of Object.entries(accents)) {
+						const button = document.createElement('button');
+						button.type = 'button';
+						button.className = 'preset-option flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.025] p-3 text-left transition hover:bg-white/[.06]';
+						button.setAttribute('aria-pressed', String(settings.accent === key));
+						const swatch = document.createElement('span');
+						swatch.className = 'h-8 w-8 shrink-0 rounded-lg';
+						swatch.style.background = `linear-gradient(135deg,${preset.primary},${preset.secondary})`;
+						const name = document.createElement('span');
+						name.className = 'text-xs font-medium text-slate-200';
+						name.textContent = preset.name;
+						button.append(swatch, name);
+						button.addEventListener('click', () => setAccent(key));
+						presetContainer.appendChild(button);
+					}
+
+					customContainer.replaceChildren();
+					colorPresets.forEach((preset, index) => {
+						const group = document.createElement('div');
+						group.className = 'flex items-center overflow-hidden rounded-lg border border-white/10';
+						const select = document.createElement('button');
+						select.type = 'button';
+						select.className = 'preset-option flex items-center gap-2 border border-transparent px-3 py-2 text-xs text-slate-300 transition hover:bg-white/[.06]';
+						select.setAttribute('aria-pressed', String(settings.accent === 'custom' &&
+							settings.customColors.primary === preset.primary && settings.customColors.secondary === preset.secondary));
+						const swatch = document.createElement('span');
+						swatch.className = 'h-4 w-4 rounded';
+						swatch.style.background = `linear-gradient(135deg,${preset.primary},${preset.secondary})`;
+						const name = document.createElement('span');
+						name.textContent = preset.name;
+						select.append(swatch, name);
+						select.addEventListener('click', () => setAccent('custom', preset));
+						const remove = document.createElement('button');
+						remove.type = 'button';
+						remove.className = 'border-l border-white/10 px-2 text-slate-500 transition hover:bg-white/[.06] hover:text-white';
+						remove.textContent = '×';
+						remove.setAttribute('aria-label', `Delete ${preset.name} color preset`);
+						remove.addEventListener('click', () => {
+							const nextPresets = colorPresets.filter((_, itemIndex) => itemIndex !== index);
+							try {
+								localStorage.setItem('orbit-color-presets', JSON.stringify(nextPresets));
+								colorPresets = nextPresets;
+								renderPresets();
+							} catch (error) {
+								console.error('Custom color preset could not be deleted.', error);
+								window.alert('The color preset could not be deleted in this browser.');
+							}
+						});
+						group.append(select, remove);
+						customContainer.appendChild(group);
+					});
+				}
+
+				page.querySelector('[data-setting-layout]').value = settings.layout;
+				page.querySelector('[data-setting-compact]').checked = settings.compact;
+				for (const input of page.querySelectorAll('[data-effect]')) {
+					input.checked = settings.effects[input.dataset.effect];
+					input.addEventListener('change', () => {
+						settings.effects[input.dataset.effect] = input.checked;
+						applySettings();
+						showSaveStatus();
+					});
+				}
+				page.querySelector('[data-setting-layout]').addEventListener('change', event => {
+					settings.layout = event.target.value;
+					applySettings();
+					showSaveStatus();
+				});
+				page.querySelector('[data-setting-compact]').addEventListener('change', event => {
+					settings.compact = event.target.checked;
+					applySettings();
+					showSaveStatus();
+				});
+				for (const button of page.querySelectorAll('[data-background-effect]')) {
+					const selected = button.dataset.backgroundEffect === settings.backgroundEffect;
+					button.setAttribute('aria-pressed', String(selected));
+					button.addEventListener('click', () => {
+						settings.backgroundEffect = button.dataset.backgroundEffect;
+						applySettings();
+						for (const option of page.querySelectorAll('[data-background-effect]')) {
+							option.setAttribute('aria-pressed', String(option === button));
+						}
+						showSaveStatus();
+					});
+				}
+				for (const button of page.querySelectorAll('[data-card-effect]')) {
+					const selected = button.dataset.cardEffect === settings.cardEffect;
+					button.setAttribute('aria-pressed', String(selected));
+					button.addEventListener('click', () => {
+						settings.cardEffect = button.dataset.cardEffect;
+						applySettings();
+						for (const option of page.querySelectorAll('[data-card-effect]')) {
+							option.setAttribute('aria-pressed', String(option === button));
+						}
+						showSaveStatus();
+					});
+				}
+				const updateCustomColors = () => setAccent('custom', {
+					primary: primaryInput.value,
+					secondary: secondaryInput.value
+				});
+				primaryInput.addEventListener('input', updateCustomColors);
+				secondaryInput.addEventListener('input', updateCustomColors);
+				page.querySelector('[data-save-color]').addEventListener('click', () => {
+					const name = page.querySelector('[data-color-name]').value.trim().slice(0, 32);
+					if (!name) {
+						page.querySelector('[data-color-name]').focus();
+						return;
+					}
+					const preset = { name, primary: primaryInput.value, secondary: secondaryInput.value };
+					const existing = colorPresets.findIndex(item => item.name.toLowerCase() === name.toLowerCase());
+					const nextPresets = [...colorPresets];
+					if (existing === -1) nextPresets.push(preset);
+					else nextPresets[existing] = preset;
+					try {
+						localStorage.setItem('orbit-color-presets', JSON.stringify(nextPresets));
+						colorPresets = nextPresets;
+						renderPresets();
+						page.querySelector('[data-color-name]').value = '';
+					} catch (error) {
+						console.error('Custom color preset could not be saved.', error);
+						window.alert('The color preset could not be saved in this browser.');
+					}
+				});
+				page.querySelector('[data-reset-settings]').addEventListener('click', () => {
+					settings = {
+						...defaultSettings,
+						customColors: { ...defaultSettings.customColors },
+						effects: { ...defaultSettings.effects }
+					};
+					applySettings();
+					const saved = saveSettings();
+					buildSettingsPage(tab);
+					tab.page.querySelector('[data-settings-status]').textContent = saved
+						? 'All changes saved on this device.'
+						: 'Changes could not be saved.';
+				});
+				syncColorInputs();
+				renderPresets();
+			}
+
+			const notificationsButton = document.getElementById('notifications-button');
+			const notificationsSidebar = document.getElementById('notifications-sidebar');
+			const notificationRecentList = document.getElementById('notification-recent-list');
+			const notificationSidebarStatus = document.getElementById('notification-sidebar-status');
+			async function notificationRequest(url, options = {}) {
+				const response = await fetch(url, { cache: 'no-store', ...options });
+				if (!response.headers.get('content-type')?.includes('application/json')) {
+					throw new Error(`The notifications API returned an unexpected response (${response.status}).`);
+				}
+				const data = await response.json();
+				if (!response.ok) throw new Error(data.error || `Request failed (${response.status}).`);
+				return data;
+			}
+			function formatNotificationTime(value) {
+				const timestamp = Date.parse(value);
+				if (!Number.isFinite(timestamp)) return 'Recently';
+				const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+				if (minutes < 1) return 'Now';
+				if (minutes < 60) return `${minutes}m`;
+				const hours = Math.floor(minutes / 60);
+				if (hours < 24) return `${hours}h`;
+				return `${Math.floor(hours / 24)}d`;
+			}
+			function showRecentNotifications(notifications) {
+				notificationRecentList.replaceChildren();
+				notificationSidebarStatus.hidden = notifications.length > 0;
+				notificationSidebarStatus.textContent = notifications.length ? '' : 'You’re all caught up.';
+				for (const notification of notifications) {
+					const item = document.createElement('button');
+					item.type = 'button';
+					item.className = `notification-recent-item${notification.readAt ? '' : ' unread'}`;
+					const icon = document.createElement('span');
+					icon.className = 'notification-recent-icon';
+					icon.setAttribute('aria-hidden', 'true');
+					icon.textContent = '✦';
+					const copy = document.createElement('span');
+					copy.className = 'notification-recent-copy';
+					const heading = document.createElement('span');
+					heading.className = 'notification-recent-heading';
+					const title = document.createElement('span');
+					title.className = 'notification-recent-title';
+					title.textContent = notification.title;
+					const time = document.createElement('time');
+					time.className = 'notification-recent-time';
+					time.dateTime = notification.createdAt;
+					time.textContent = formatNotificationTime(notification.createdAt);
+					const body = document.createElement('span');
+					body.className = 'notification-recent-body';
+					body.textContent = notification.body;
+					heading.append(title, time);
+					copy.append(heading, body);
+					item.append(icon, copy);
+					item.addEventListener('click', async () => {
+						item.disabled = true;
+						try {
+							if (!notification.readAt) {
+								await notificationRequest(`/api/notifications/${encodeURIComponent(notification.id)}`, {
+									method: 'PATCH',
+									headers: { 'Content-Type': 'application/json' },
+									body: JSON.stringify({ read: true })
+								});
+							}
+							notificationsSidebar.hidden = true;
+							notificationsButton.setAttribute('aria-expanded', 'false');
+							const target = new URL(notification.href, location.origin);
+							if (target.origin !== location.origin || target.pathname !== '/chat.html') {
+								throw new Error('The notification contains an invalid destination.');
+							}
+							navigate(`internal://chat${target.search}`);
+							await refreshNotifications();
+						} catch (error) {
+							console.error('The notification could not be opened.', error);
+							notificationSidebarStatus.textContent = error.message;
+							notificationSidebarStatus.hidden = false;
+							item.disabled = false;
+						}
+					});
+					notificationRecentList.appendChild(item);
+				}
+			}
+			async function refreshNotifications() {
+				try {
+					const data = await notificationRequest('/api/notifications?limit=5');
+					showRecentNotifications(data.notifications);
+					const badge = document.getElementById('notification-badge');
+					badge.hidden = data.unreadCount === 0;
+					badge.textContent = data.unreadCount > 99 ? '99+' : String(data.unreadCount);
+					notificationsButton.setAttribute('aria-label', data.unreadCount
+						? `${data.unreadCount} unread notification${data.unreadCount === 1 ? '' : 's'}`
+						: 'Recent notifications');
+				} catch (error) {
+					console.error('Recent notifications could not be loaded.', error);
+					notificationSidebarStatus.textContent = error.message;
+					notificationSidebarStatus.hidden = false;
+				}
+			}
+			notificationsButton.addEventListener('click', () => {
+				notificationsSidebar.hidden = !notificationsSidebar.hidden;
+				notificationsButton.setAttribute('aria-expanded', String(!notificationsSidebar.hidden));
+				if (!notificationsSidebar.hidden) refreshNotifications();
+			});
+			document.getElementById('notifications-close').addEventListener('click', () => {
+				notificationsSidebar.hidden = true;
+				notificationsButton.setAttribute('aria-expanded', 'false');
+			});
+			document.getElementById('notifications-open-all').addEventListener('click', event => {
+				event.preventDefault();
+				notificationsSidebar.hidden = true;
+				notificationsButton.setAttribute('aria-expanded', 'false');
+				navigate('internal://notifications');
+			});
+			document.addEventListener('keydown', event => {
+				if (event.key === 'Escape' && !notificationsSidebar.hidden) {
+					notificationsSidebar.hidden = true;
+					notificationsButton.setAttribute('aria-expanded', 'false');
+				}
+			});
+
+			document.getElementById('address-form').addEventListener('submit', event => { event.preventDefault(); navigate(address.value); address.blur(); });
+			document.getElementById('chat-button').addEventListener('click', () => navigate('internal://chat'));
+			document.getElementById('dev-link').addEventListener('click', () => navigate('internal://dev'));
+			document.getElementById('new-tab').addEventListener('click', () => addTab());
+			document.getElementById('back-button').addEventListener('click', () => goHistory(-1));
+			document.getElementById('forward-button').addEventListener('click', () => goHistory(1));
+			document.getElementById('reload-button').addEventListener('click', () => {
+				const tab = getTab(); if (!tab) return;
+				if (tab.url === 'internal://newtab') buildStartPage(tab);
+				else if (tab.url === 'internal://settings') buildSettingsPage(tab);
+				else if (internalPagePath(tab.url)) showInternalPage(tab, internalPagePath(tab.url));
+				else showTabDestination(tab).catch(error => {
+					console.error('Scramjet could not reload this page.', error);
+					window.alert(`Scramjet could not reload this page: ${error.message}`);
+				});
+			});
+			document.getElementById('home-button').addEventListener('click', () => navigate('internal://newtab'));
+			document.getElementById('group-tab').addEventListener('click', () => {
+				const tab = getTab();
+				if (!tab) return;
+				const group = window.prompt('Tab group name (leave blank to remove from group):', tab.group || '');
+				if (group === null) return;
+				tab.group = group.trim().slice(0, 32);
+				renderTabs();
+				activateTab(tab.id);
+			});
+			document.getElementById('customize-button').addEventListener('click', () => navigate('internal://settings'));
+			document.getElementById('logout-button').addEventListener('click', async () => {
+				try {
+					const response = await fetch('/api/auth/logout', {
+						method:'POST',
+						headers:{ 'Content-Type':'application/json' },
+						body:'{}'
+					});
+					if (!response.ok) throw new Error(`Sign out failed (${response.status}).`);
+					location.replace('/login.html');
+				} catch (error) {
+					console.error('Alt-Web could not sign out.', error);
+					window.alert(error.message);
+				}
+			});
+			window.addEventListener('offline', () => {
+				tabs.forEach(tab => {
+					const target = webTargetFor(tab.url);
+					if (!target) return;
+					tab.offlineFallback = true;
+					tab.frame.src = `/offline.html?retry=${encodeURIComponent(target)}`;
+				});
+			});
+			window.addEventListener('online', () => {
+				tabs.forEach(tab => {
+					if (!tab.offlineFallback) return;
+					tab.offlineFallback = false;
+					showTabDestination(tab).catch(error => {
+						console.error('Scramjet could not restore the page after reconnecting.', error);
+						window.alert(`Scramjet could not restore this page: ${error.message}`);
+					});
+				});
+			});
+			window.addEventListener('message', event => {
+				if (event.origin !== location.origin || event.data?.type !== 'alt-web-retry') return;
+				const tab = tabs.find(item => item.frame.contentWindow === event.source);
+				if (!tab || !webTargetFor(event.data.target)) return;
+				navigate(event.data.target, tab);
+			});
+			document.addEventListener('keydown', event => {
+				if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') { event.preventDefault(); address.focus(); address.select(); }
+				if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 't') { event.preventDefault(); addTab(); }
+				if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'w') { event.preventDefault(); closeTab(activeId); }
+			});
+
+			addTab('internal://newtab');
+			fetch('/api/auth/me', { cache:'no-store' }).then(response => {
+				if (!response.ok) throw new Error(`Could not load account information (${response.status}).`);
+				return response.json();
+			}).then(({ user }) => {
+				if (!user) return location.replace('/login.html');
+				accountRole = user.role;
+				document.getElementById('account-name').textContent = user.username;
+				document.getElementById('dev-link').classList.toggle('hidden', !['owner', 'admin'].includes(user.role));
+				refreshNotifications();
+				window.setInterval(() => {
+					if (document.visibilityState === 'visible') refreshNotifications();
+				}, 15000);
+			}).catch(error => {
+				console.error('Alt-Web account information could not be loaded.', error);
+			});
+		})();
+	</script>
+</body>
+</html>

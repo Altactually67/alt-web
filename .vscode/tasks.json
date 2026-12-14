@@ -1,0 +1,19 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run offline client site",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-S",
+				"0.0.0.0:8000",
+				"-t",
+				"."
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}

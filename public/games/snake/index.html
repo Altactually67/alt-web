@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<style>
+		* { box-sizing: border-box; }
+		body { margin: 0; height: 100vh; display: grid; place-items: center; background: #080d12; color: #e5e7eb; font-family: system-ui; text-align: center; }
+		.wrap { display: grid; gap: 14px; }
+		canvas { width: min(72vh,86vw); height: min(72vh,86vw); border-radius: 16px; background: #10191d; box-shadow: 0 20px 60px #0008; }
+		b { color: #5eead4; }
+		button { border: 0; border-radius: 10px; padding: 9px 14px; background: #5eead4; color: #071210; font-weight: 700; cursor: pointer; }
+	</style>
+</head>
+<body>
+	<div class="wrap"><div>Score: <b id="score">0</b></div><canvas id="c" width="400" height="400"></canvas><button id="start">Start Game</button></div>
+	<script>
+		const c = document.getElementById('c'), ctx = c.getContext('2d'), n = 20, size = c.width / n;
+		let snake, dir, food, score, timer;
+		function randomPoint() { return { x: Math.floor(Math.random() * n), y: Math.floor(Math.random() * n) }; }
+		function reset() { snake = [{ x: 10, y: 10 }]; dir = { x: 1, y: 0 }; food = randomPoint(); score = 0; document.getElementById('score').textContent = '0'; }
+		function draw() {
+			ctx.fillStyle = '#10191d'; ctx.fillRect(0, 0, c.width, c.height);
+			ctx.fillStyle = '#bef264'; snake.forEach(p => ctx.fillRect(p.x * size + 2, p.y * size + 2, size - 4, size - 4));
+			ctx.fillStyle = '#5eead4'; ctx.beginPath(); ctx.arc(food.x * size + size / 2, food.y * size + size / 2, size * .35, 0, 7); ctx.fill();
+		}
+		function tick() {
+			const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+			if (head.x < 0 || head.y < 0 || head.x >= n || head.y >= n || snake.some(p => p.x === head.x && p.y === head.y)) { clearInterval(timer); document.getElementById('start').textContent = 'Play Again'; return; }
+			snake.unshift(head);
+			if (head.x === food.x && head.y === food.y) { score++; document.getElementById('score').textContent = score; do { food = randomPoint(); } while (snake.some(p => p.x === food.x && p.y === food.y)); }
+			else snake.pop();
+			draw();
+		}
+		addEventListener('keydown', event => {
+			const keys = { ArrowUp: [0,-1], w: [0,-1], ArrowDown: [0,1], s: [0,1], ArrowLeft: [-1,0], a: [-1,0], ArrowRight: [1,0], d: [1,0] };
+			const next = keys[event.key];
+			if (next && !(next[0] === -dir.x && next[1] === -dir.y)) { dir = { x: next[0], y: next[1] }; event.preventDefault(); }
+		});
+		document.getElementById('start').onclick = () => { reset(); draw(); clearInterval(timer); timer = setInterval(tick, 100); document.getElementById('start').textContent = 'Restart'; };
+		reset(); draw();
+	</script>
+</body>
+</html>

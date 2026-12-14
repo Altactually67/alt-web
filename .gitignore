@@ -1,0 +1,5 @@
+node_modules/
+Scramjet-App/node_modules/
+.DS_Store
+*.log
+/data/

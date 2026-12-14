@@ -1,0 +1,16 @@
+[
+	{
+		"title": "Snake",
+		"description": "Collect dots and grow longer",
+		"icon": "◆",
+		"folder": "snake",
+		"entry": "index.html"
+	},
+	{
+		"title": "Tic-Tac-Toe",
+		"description": "Classic two-player board game",
+		"icon": "×",
+		"folder": "tic-tac-toe",
+		"entry": "index.html"
+	}
+]
